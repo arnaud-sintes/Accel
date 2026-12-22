@@ -11,7 +11,7 @@ using Accel.Metrics;
 /// The small working / idle badge shown on a session row in panel A and on its tab in panel C.
 ///
 /// <list type="bullet">
-/// <item><b>Working</b> - an accent-coloured three-quarter ring that turns.</item>
+/// <item><b>Working</b> - a sky-blue three-quarter ring that turns.</item>
 /// <item><b>Idle</b> - a still, hollow, muted ring (the session is waiting for its next prompt).</item>
 /// <item><b>None</b> - collapsed, takes no room.</item>
 /// </list>
@@ -37,9 +37,11 @@ public sealed class ActivityIndicator : FrameworkElement
     private const double Size = 12.0;
     private const double Thickness = 1.8;
 
-    // Theme.xaml's AccentBrush (#F0A868) and TextMutedBrush (#6E6E6E), frozen once - same convention as EffortBarsControl.
-    private static readonly Pen WorkingPen = MakePen(Color.FromRgb(0xF0, 0xA8, 0x68), roundCaps: true);
-    private static readonly Pen IdlePen = MakePen(Color.FromRgb(0x6E, 0x6E, 0x6E), roundCaps: false);
+    // Theme.xaml's TealBrush, TextMutedBrush and OnAccentBrush, frozen once - same convention as EffortBarsControl.
+    private static readonly Pen WorkingPen = MakePen(Color.FromRgb(0x7F, 0xC4, 0xF0), roundCaps: true);
+    private static readonly Pen IdlePen = MakePen(Color.FromRgb(0x9C, 0xA8, 0xC0), roundCaps: false);
+    private static readonly Pen OnAccentWorkingPen = MakePen(Color.FromRgb(0x0B, 0x10, 0x1B), roundCaps: true);
+    private static readonly Pen OnAccentIdlePen = MakePen(Color.FromRgb(0x0B, 0x10, 0x1B), roundCaps: false);
     private static readonly Geometry RingGeometry = MakeRing();
     private static readonly Geometry ArcGeometry = MakeArc();
 
@@ -73,13 +75,14 @@ public sealed class ActivityIndicator : FrameworkElement
 
     protected override void OnRender(DrawingContext drawingContext)
     {
+        bool onAccent = AccentSurface.GetIsOn(this);
         switch (State)
         {
             case SessionActivity.Working:
-                drawingContext.DrawGeometry(null, WorkingPen, ArcGeometry);
+                drawingContext.DrawGeometry(null, onAccent ? OnAccentWorkingPen : WorkingPen, ArcGeometry);
                 break;
             case SessionActivity.Idle:
-                drawingContext.DrawGeometry(null, IdlePen, RingGeometry);
+                drawingContext.DrawGeometry(null, onAccent ? OnAccentIdlePen : IdlePen, RingGeometry);
                 break;
         }
     }

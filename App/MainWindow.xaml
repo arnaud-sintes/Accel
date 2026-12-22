@@ -29,13 +29,10 @@
 
         <!--
             P1-T4 / locked-in decision 9: panel A's four IsRunning x IsFocused visual states.
-            These brushes' colours must stay in sync with SessionVisualStateResolver's
-            *ColorHex constants (the tested, WPF-free single source of truth for the mapping) -
-            they are duplicated here rather than referenced via {x:Static} only because
-            SolidColorBrush construction from a plain string constant still needs a XAML-side
-            colour literal; ModelBadgeTableTests/SessionVisualStateResolverTests pin the C# side
-            down, and RootsPanelNodeViewModelTests covers the AutomationDescription text this
-            style's Triggers are matched against.
+            Row names are drawn light on the navy panel and dark on the focused (apricot) row, so
+            brightness and weight carry the state here. SessionVisualStateResolver's *ColorHex hues
+            colour panel E's state glyphs instead. RootsPanelNodeViewModelTests covers the
+            AutomationDescription text this style's Triggers are matched against.
         -->
         <!--
             Phase 7: panel B's git status row template - a path + a single-letter status badge.
@@ -166,15 +163,15 @@
                            VerticalAlignment="Center" Style="{StaticResource SecondaryTextStyle}" />
                 <TextBlock Grid.Column="1" Text="{Binding HitCount}" Margin="8,0,0,0"
                            FontWeight="Bold" HorizontalAlignment="Center" MinWidth="14"
-                           VerticalAlignment="Center" Foreground="{StaticResource TealBrush}"
+                           VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}"
                            Style="{StaticResource SecondaryTextStyle}" />
             </Grid>
         </DataTemplate>
 
-        <SolidColorBrush x:Key="RunningFocusedBrush" Color="#FF4FC3F7" />
-        <SolidColorBrush x:Key="RunningBrush" Color="#FF66BB6A" />
-        <SolidColorBrush x:Key="IdleFocusedBrush" Color="#FF9FA8DA" />
-        <SolidColorBrush x:Key="IdleBrush" Color="#FF9E9E9E" />
+        <SolidColorBrush x:Key="RunningFocusedBrush" Color="#FFEFF2F8" />
+        <SolidColorBrush x:Key="RunningBrush" Color="#FFEFF2F8" />
+        <SolidColorBrush x:Key="IdleFocusedBrush" Color="#FFEFF2F8" />
+        <SolidColorBrush x:Key="IdleBrush" Color="#FFBCC6DA" />
 
         <!--
             "Waiting for feedback" row highlight (RootsPanelNodeViewModel.IsWaiting) - amber, distinct
@@ -182,8 +179,8 @@
             turn stands out regardless of its running/focused state. Cleared the instant the user
             focuses that row's tab (RootsPanelViewModel.ApplyFocus), not on a timer.
         -->
-        <SolidColorBrush x:Key="WaitingRowBackgroundBrush" Color="#33FFB300" />
-        <SolidColorBrush x:Key="WaitingRowBorderBrush" Color="#FFFFB300" />
+        <SolidColorBrush x:Key="WaitingRowBackgroundBrush" Color="#2EF6E08C" />
+        <SolidColorBrush x:Key="WaitingRowBorderBrush" Color="#FFF6E08C" />
 
         <!--
             Never color-only (hard accessibility requirement): FontWeight carries IsFocused
@@ -231,6 +228,9 @@
                     <Setter Property="FontWeight" Value="Bold" />
                     <Setter Property="Foreground" Value="{StaticResource IdleFocusedBrush}" />
                 </MultiDataTrigger>
+                <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                </Trigger>
             </Style.Triggers>
         </Style>
 
@@ -248,6 +248,9 @@
                     <Setter Property="FontWeight" Value="Bold" />
                     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                 </DataTrigger>
+                <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                </Trigger>
             </Style.Triggers>
         </Style>
         </ResourceDictionary>
@@ -402,24 +405,24 @@
                             Padding="16,10">
                         <StackPanel>
                             <TextBlock x:Name="PanelAStatus" TextWrapping="Wrap"
-                                       Style="{StaticResource SecondaryTextStyle}" Foreground="{StaticResource TealBrush}"
+                                       Style="{StaticResource SecondaryTextStyle}" Foreground="{StaticResource TextSecondaryBrush}"
                                        Text="{Binding StatusText}"
                                        Visibility="{Binding NoSnapshot, Converter={StaticResource BoolToVis}}" />
                             <StackPanel Visibility="{Binding HasSnapshot, Converter={StaticResource BoolToVis}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets" FontSize="12"
-                                               VerticalAlignment="Center" Foreground="{StaticResource TealBrush}" />
+                                               VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
                                     <TextBlock Margin="4,0,0,0" Style="{StaticResource SecondaryTextStyle}"
-                                               Foreground="{StaticResource TealBrush}">
+                                               Foreground="{StaticResource TextSecondaryBrush}">
                                         <Run Text="{Binding RootCount, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="Bold" /><Run Text=" root(s), " />
                                         <Run Text="{Binding SessionCount, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="Bold" /><Run Text=" session(s)" />
                                     </TextBlock>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12"
-                                               VerticalAlignment="Center" Foreground="{StaticResource TealBrush}" />
+                                               VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
                                     <TextBlock Margin="4,0,0,0" Style="{StaticResource SecondaryTextStyle}"
-                                               Foreground="{StaticResource TealBrush}">
+                                               Foreground="{StaticResource TextSecondaryBrush}">
                                         <Run Text="{Binding LiveSessionCount, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="Bold" /><Run Text=" running — Refreshed at " />
                                         <Run Text="{Binding RefreshedAtValueText}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="Bold" />
                                     </TextBlock>
@@ -785,6 +788,15 @@
                                         WaitingRowBackgroundBrush/WaitingRowBorderBrush's doc comment above.
                                         Only ever true for a Session row.
                                     -->
+                                    <!-- The session whose tab is open. A waiting row keeps its amber look until it is
+                                         acknowledged, even if it is the focused one (window inactive). -->
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsFocused}" Value="True" />
+                                            <Condition Binding="{Binding IsWaiting}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="controls:AccentSurface.Highlight" Value="True" />
+                                    </MultiDataTrigger>
                                     <DataTrigger Binding="{Binding IsWaiting}" Value="True">
                                         <Setter Property="Background" Value="{StaticResource WaitingRowBackgroundBrush}" />
                                         <Setter Property="BorderBrush" Value="{StaticResource WaitingRowBorderBrush}" />
@@ -826,15 +838,34 @@
                                     -->
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,6,0"
                                                 Visibility="{Binding ShowModelBadge, Converter={StaticResource BoolToVis}}">
-                                        <Border Width="18" Height="18" CornerRadius="4"
-                                                Background="{Binding ModelBadge.ColorHex, Converter={StaticResource HexToBrush}}">
-                                            <TextBlock Text="{Binding ModelBadge.Letter}" Foreground="White" FontSize="10" FontWeight="Bold"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Border Width="18" Height="18" CornerRadius="4">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{Binding ModelBadge.ColorHex, Converter={StaticResource HexToBrush}}" />
+                                                    <Style.Triggers>
+                                                        <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource OnAccentBrush}" />
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding ModelBadge.Letter}" FontSize="10" FontWeight="Bold"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                                        <Style.Triggers>
+                                                            <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                         </Border>
                                         <!-- A minimum width, so effort bars and names line up from row to row. -->
                                         <TextBlock Text="{Binding ModelVersion}" MinWidth="18" Margin="4,0,0,0" VerticalAlignment="Center"
-                                                   FontSize="{StaticResource FontSizeCaption}"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                                   Style="{StaticResource SecondaryTextStyle}" />
                                     </StackPanel>
 
                                     <!--
@@ -865,12 +896,33 @@
                                         <!-- Favorite marker: an inline element, so it takes no room on other rows. -->
                                         <InlineUIContainer BaselineAlignment="Center">
                                             <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,5,0"
-                                                       Foreground="{StaticResource TealBrush}" ToolTip="Favorite folder"
-                                                       Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}" />
+                                                       ToolTip="Favorite folder"
+                                                       Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                                        <Style.Triggers>
+                                                            <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                         </InlineUIContainer>
                                         <Run Text="{Binding DisplayText, Mode=OneWay}" />
-                                        <Run Text="{Binding RootSummarySuffix, Mode=OneWay}"
-                                             FontWeight="Normal" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <Run Text="{Binding RootSummarySuffix, Mode=OneWay}" FontWeight="Normal">
+                                            <Run.Style>
+                                                <Style TargetType="Run">
+                                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                                    <Style.Triggers>
+                                                        <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                            <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Run.Style>
+                                        </Run>
                                     </TextBlock>
                                 </Grid>
                             </HierarchicalDataTemplate>
@@ -896,7 +948,7 @@
 
                         <Border x:Name="McpSectionRoot" Grid.Column="0">
                             <DockPanel LastChildFill="True">
-                                <Border DockPanel.Dock="Top" Margin="16,12,8,8" Style="{StaticResource SectionHeaderBackdropStyle}">
+                                <Border DockPanel.Dock="Top" Margin="16,12,8,8" Style="{StaticResource SectionHeaderBackdropStyle}" Background="{StaticResource SurfaceHoverBrush}">
                                     <TextBlock Text="MCP" Style="{StaticResource SectionHeaderTextStyle}" />
                                 </Border>
 
@@ -926,7 +978,7 @@
 
                         <Border x:Name="SkillsSectionRoot" Grid.Column="2">
                             <DockPanel LastChildFill="True">
-                                <Border DockPanel.Dock="Top" Margin="8,12,16,8" Style="{StaticResource SectionHeaderBackdropStyle}">
+                                <Border DockPanel.Dock="Top" Margin="8,12,16,8" Style="{StaticResource SectionHeaderBackdropStyle}" Background="{StaticResource SurfaceHoverBrush}">
                                     <TextBlock Text="SKILLS" Style="{StaticResource SectionHeaderTextStyle}" />
                                 </Border>
 
@@ -1059,8 +1111,18 @@
                                             <controls:ActivityIndicator State="{Binding ShownActivity, Mode=OneWay}" Margin="0,0,6,0" />
                                             <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11"
                                                        Margin="0,0,6,0" VerticalAlignment="Center"
-                                                       Foreground="{Binding IconColorHex, Converter={StaticResource HexToBrush}}"
-                                                       Visibility="{Binding IconGlyph, Converter={StaticResource StringToVis}}" />
+                                                       Visibility="{Binding IconGlyph, Converter={StaticResource StringToVis}}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{Binding IconColorHex, Converter={StaticResource HexToBrush}}" />
+                                                        <Style.Triggers>
+                                                            <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                             <TextBlock Text="{Binding Title}" MaxWidth="180"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
                                                 <TextBlock.Style>
@@ -1091,6 +1153,9 @@
                                                                 <Setter Property="FontWeight" Value="Bold" />
                                                                 <Setter Property="ToolTip" Value="Unsaved changes" />
                                                             </DataTrigger>
+                                                            <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                                            </Trigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </TextBlock.Style>
@@ -1109,8 +1174,18 @@
                                                        ToolTip="Unsaved changes"
                                                        Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
                                             <TextBlock Text="{Binding StatusSuffix}" Margin="8,0,0,0"
-                                                       FontSize="{StaticResource FontSizeCaption}"
-                                                       Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                                                       FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                                        <Style.Triggers>
+                                                            <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                             <!--
                                                 Markdown content/HTML preview toggle - only visible for
                                                 a single-pane FILE/GIT markdown tab (see
@@ -1196,7 +1271,7 @@
                         TerminalView.Initialization and query document.title for proof the page
                         actually loaded.
                     -->
-                    <Border x:Name="PanelD" Grid.Row="1" Background="{StaticResource BackgroundBaseBrush}">
+                    <Border x:Name="PanelD" Grid.Row="1" Background="{StaticResource TerminalBackgroundBrush}">
                         <Grid>
                             <controls:TerminalView x:Name="Terminal" />
 
@@ -1208,7 +1283,7 @@
                                 underlying pty stays attached (just hidden) rather than being torn down
                                 and reattached on every flip between a file tab and a session tab.
                             -->
-                            <Border x:Name="FileViewerHost" Background="{StaticResource BackgroundBaseBrush}" Visibility="Collapsed">
+                            <Border x:Name="FileViewerHost" Background="{StaticResource TerminalBackgroundBrush}" Visibility="Collapsed">
                                 <!--
                                     AvalonEdit's TextEditor replaces the previous RichTextBox + hand-rolled
                                     line-number gutter (a TextBlock in a Canvas, slid by a TranslateTransform
@@ -1237,7 +1312,7 @@
                                                        VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                                        FontFamily="Consolas" FontSize="{StaticResource FontSizeBody}"
                                                        Padding="8,16,16,16" BorderThickness="0"
-                                                       Background="{StaticResource BackgroundBaseBrush}"
+                                                       Background="{StaticResource TerminalBackgroundBrush}"
                                                        Foreground="{StaticResource TextPrimaryBrush}"
                                                        LineNumbersForeground="{StaticResource TextMutedBrush}"
                                                        AutomationProperties.Name="File content (read-only)">
@@ -1289,7 +1364,7 @@
                                 Visible; the two are mutually exclusive - MainWindow.ShowFileTabAsync/
                                 ShowGitDiffTabAsync toggle one and collapse the other).
                             -->
-                            <Border x:Name="DiffViewerHost" Background="{StaticResource BackgroundBaseBrush}" Visibility="Collapsed">
+                            <Border x:Name="DiffViewerHost" Background="{StaticResource TerminalBackgroundBrush}" Visibility="Collapsed">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="64" />
@@ -1413,7 +1488,7 @@
                                                            VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                                            FontFamily="Consolas" FontSize="{StaticResource FontSizeBody}"
                                                            Padding="8,16,16,16" BorderThickness="0"
-                                                           Background="{StaticResource BackgroundBaseBrush}"
+                                                           Background="{StaticResource TerminalBackgroundBrush}"
                                                            Foreground="{StaticResource TextPrimaryBrush}"
                                                            LineNumbersForeground="{StaticResource TextMutedBrush}"
                                                            AutomationProperties.Name="After content (editable)">
@@ -1464,7 +1539,7 @@
                                 Collapsed - not merely covered - exactly like Terminal itself (see
                                 ShowTerminalPane's remarks on WebView2's "airspace" compositing).
                             -->
-                            <Border x:Name="MarkdownPreviewHost" Background="{StaticResource BackgroundBaseBrush}" Visibility="Collapsed">
+                            <Border x:Name="MarkdownPreviewHost" Background="{StaticResource TerminalBackgroundBrush}" Visibility="Collapsed">
                                 <controls:MarkdownPreviewView x:Name="MarkdownPreview" />
                             </Border>
                         </Grid>
@@ -1696,11 +1771,11 @@
                                              x-offset, whether or not this entry has an extension icon
                                              (IconLabel empty) - the border itself always occupies the
                                              slot; only its fill/label are conditional. -->
-                                        <Border VerticalAlignment="Center" CornerRadius="2" Padding="3,0" Width="18"
+                                        <Border VerticalAlignment="Center" CornerRadius="4" Padding="2,0" Width="26"
                                                 Margin="0,0,4,0"
                                                 Background="{Binding IconColorHex, Converter={StaticResource HexToBrush}}">
-                                            <TextBlock Text="{Binding IconLabel}" FontSize="8" FontWeight="Bold"
-                                                       Foreground="#FF1A1A1A" HorizontalAlignment="Center"
+                                            <TextBlock Text="{Binding IconLabel}" FontSize="10" FontWeight="Bold"
+                                                       Foreground="{StaticResource OnAccentBrush}" HorizontalAlignment="Center"
                                                        Visibility="{Binding IconLabel, Converter={StaticResource StringToVis}}" />
                                         </Border>
                                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
@@ -1747,7 +1822,7 @@
                     <DockPanel x:Name="GitSectionRoot" Grid.Row="2" LastChildFill="True" Background="{StaticResource UtilityPanelBrush}">
                         <StackPanel DockPanel.Dock="Top" Margin="16,16,16,10">
                             <StackPanel Orientation="Horizontal">
-                                <Border Style="{StaticResource SectionHeaderBackdropStyle}" VerticalAlignment="Center">
+                                <Border Style="{StaticResource SectionHeaderBackdropStyle}" Background="{StaticResource SurfaceHoverBrush}" VerticalAlignment="Center">
                                     <TextBlock Text="GIT" Style="{StaticResource SectionHeaderTextStyle}" />
                                 </Border>
                                 <TextBlock Text="{Binding StatusText}" Margin="10,0,0,0" VerticalAlignment="Center"
@@ -1757,11 +1832,11 @@
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
                                         Visibility="{Binding HasRepo, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="&#xE74C;" FontFamily="Segoe MDL2 Assets" FontSize="12"
-                                           VerticalAlignment="Center" Foreground="{StaticResource TealBrush}" />
+                                           VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
                                 <TextBlock Text="{Binding RepoName}" Margin="4,0,0,0" FontSize="{StaticResource FontSizeCaption}"
                                            Foreground="{StaticResource TextPrimaryBrush}" FontWeight="Bold" />
                                 <TextBlock Text="&#xE7BB;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="10,0,0,0"
-                                           VerticalAlignment="Center" Foreground="{StaticResource TealBrush}" />
+                                           VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
                                 <!--
                                     Branch switcher: replaces what used to be a plain RemoteBranchText
                                     label. ItemsSource is local branch names only (AvailableBranches) -
@@ -1780,14 +1855,14 @@
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
                                         Visibility="{Binding HasRepo, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="12"
-                                           VerticalAlignment="Center" Foreground="{StaticResource TealBrush}" />
-                                <TextBlock Margin="4,0,0,0" FontSize="{StaticResource FontSizeCaption}" Foreground="{StaticResource TealBrush}">
+                                           VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
+                                <TextBlock Margin="4,0,0,0" FontSize="{StaticResource FontSizeCaption}" Foreground="{StaticResource TextSecondaryBrush}">
                                     <Run Text="{Binding ChangesCountText, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="Bold" /><Run Text=" change(s)" />
                                 </TextBlock>
                                 <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="10,0,0,0"
-                                           VerticalAlignment="Center" Foreground="{StaticResource TealBrush}"
+                                           VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}"
                                            Visibility="{Binding PendingPushSummaryText, Converter={StaticResource StringToVis}}" />
-                                <TextBlock Margin="4,0,0,0" FontSize="{StaticResource FontSizeCaption}" Foreground="{StaticResource TealBrush}"
+                                <TextBlock Margin="4,0,0,0" FontSize="{StaticResource FontSizeCaption}" Foreground="{StaticResource TextSecondaryBrush}"
                                            Visibility="{Binding PendingPushSummaryText, Converter={StaticResource StringToVis}}">
                                     <Run Text="{Binding PendingPushCountText, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="Bold" /><Run Text=" commit(s) to push" />
                                 </TextBlock>

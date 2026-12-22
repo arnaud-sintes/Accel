@@ -30,7 +30,7 @@
                      Margin="0,0,0,12" />
 
             <!-- Validation error: an inset danger card, matching NewEntryDialog's. -->
-            <Border Grid.Row="2" Background="#1FE98F8F" BorderBrush="#4DE98F8F" BorderThickness="1"
+            <Border Grid.Row="2" Background="{StaticResource ErrorBackgroundBrush}" BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1"
                     CornerRadius="6" Padding="12,8"
                     Visibility="{Binding Visibility, ElementName=ErrorText}">
                 <TextBlock x:Name="ErrorText"

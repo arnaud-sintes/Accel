@@ -220,7 +220,7 @@ public partial class MainWindow : Window
         // out of the resource dictionary, so this shares them rather than allocating new ones.
         FileEditor.TextArea.SelectionBrush = (Brush)FindResource("SelectionBrush");
         FileEditor.TextArea.SelectionBorder = null;
-        FileEditor.TextArea.TextView.CurrentLineBackground = (Brush)FindResource("SurfaceElevatedBrush");
+        FileEditor.TextArea.TextView.CurrentLineBackground = (Brush)FindResource("CurrentLineBrush");
         FileEditor.TextArea.TextView.CurrentLineBorder = new Pen((Brush)FindResource("StrokeSubtleBrush"), 1);
 
         // Syntax colouring for the file editor comes from the same SyntaxHighlighter.Tokenize the diff
@@ -236,7 +236,7 @@ public partial class MainWindow : Window
         // FileEditor's TextView and cannot serve two controls at once. Same theming/wiring as above.
         DiffNewEditor.TextArea.SelectionBrush = (Brush)FindResource("SelectionBrush");
         DiffNewEditor.TextArea.SelectionBorder = null;
-        DiffNewEditor.TextArea.TextView.CurrentLineBackground = (Brush)FindResource("SurfaceElevatedBrush");
+        DiffNewEditor.TextArea.TextView.CurrentLineBackground = (Brush)FindResource("CurrentLineBrush");
         DiffNewEditor.TextArea.TextView.CurrentLineBorder = new Pen((Brush)FindResource("StrokeSubtleBrush"), 1);
 
         _diffSyntaxColorizer = new SyntaxColorizer(new DispatcherDebounceTimer(Dispatcher, SyntaxColorizer.RebuildDebounce));

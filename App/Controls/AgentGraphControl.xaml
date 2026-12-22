@@ -27,15 +27,14 @@
             <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
             <!--
-                Same four IsRunning x IsFocused colours as MainWindow.xaml's panel-A state brushes
-                (SessionVisualStateResolver's *ColorHex constants are the tested, WPF-free source of
-                truth) - duplicated here rather than shared, per design doc §7.4: panel E is a third
-                consumer of the same mapping, not a fifth colour.
+                Border/name colours for the IsRunning x IsFocused states. A focused card is filled solid
+                apricot (AccentSurface), like the focused row and tab, so its text turns dark; an
+                unfocused running card gets a mint border.
             -->
-            <SolidColorBrush x:Key="RunningFocusedBrush" Color="#FF4FC3F7" />
-            <SolidColorBrush x:Key="RunningBrush" Color="#FF66BB6A" />
-            <SolidColorBrush x:Key="IdleFocusedBrush" Color="#FF9FA8DA" />
-            <SolidColorBrush x:Key="IdleBrush" Color="#FF9E9E9E" />
+            <SolidColorBrush x:Key="RunningFocusedBrush" Color="#FFF5B88F" />
+            <SolidColorBrush x:Key="RunningBrush" Color="#FFEFF2F8" />
+            <SolidColorBrush x:Key="IdleFocusedBrush" Color="#FFF5B88F" />
+            <SolidColorBrush x:Key="IdleBrush" Color="#FFBCC6DA" />
 
             <!--
                 Never colour-only for state (CLAUDE_DESIGN.md §4): BorderThickness/the accent bar
@@ -45,6 +44,7 @@
             <Style x:Key="AgentGraphCardBorderStyle" TargetType="Border">
                 <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Background" Value="{StaticResource NavigationCardBrush}" />
                 <Style.Triggers>
                     <MultiDataTrigger>
                         <MultiDataTrigger.Conditions>
@@ -59,7 +59,7 @@
                             <Condition Binding="{Binding IsRunning}" Value="True" />
                             <Condition Binding="{Binding IsFocused}" Value="False" />
                         </MultiDataTrigger.Conditions>
-                        <Setter Property="BorderBrush" Value="{StaticResource RunningBrush}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource SuccessBrush}" />
                         <Setter Property="BorderThickness" Value="1" />
                     </MultiDataTrigger>
                     <MultiDataTrigger>
@@ -70,6 +70,10 @@
                         <Setter Property="BorderBrush" Value="{StaticResource IdleFocusedBrush}" />
                         <Setter Property="BorderThickness" Value="2" />
                     </MultiDataTrigger>
+                    <DataTrigger Binding="{Binding IsFocused}" Value="True">
+                        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                        <Setter Property="controls:AccentSurface.IsOn" Value="True" />
+                    </DataTrigger>
                 </Style.Triggers>
             </Style>
 
@@ -103,6 +107,9 @@
                         <Setter Property="FontWeight" Value="Bold" />
                         <Setter Property="Foreground" Value="{StaticResource IdleFocusedBrush}" />
                     </MultiDataTrigger>
+                    <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                        <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                    </Trigger>
                 </Style.Triggers>
             </Style>
 
@@ -122,7 +129,6 @@
             <!-- The card: 200x52, per §7.4's 2-row x 4-column grid. -->
             <DataTemplate DataType="{x:Type vm:AgentGraphNodeViewModel}">
                 <Border Width="200" Height="52" Padding="8,6" CornerRadius="{StaticResource RadiusMedium}"
-                        Background="{StaticResource NavigationCardBrush}"
                         Style="{StaticResource AgentGraphCardBorderStyle}"
                         ToolTip="{Binding TooltipText}"
                         AutomationProperties.Name="{Binding AutomationDescription}">
@@ -141,19 +147,48 @@
                         <!-- State glyph: filled/hollow circle, never colour-only (see VisualState). -->
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding VisualState.Glyph}"
                                    Margin="0,0,6,0" VerticalAlignment="Center"
-                                   FontSize="{StaticResource FontSizeCaption}"
-                                   Foreground="{Binding VisualState.ColorHex, Converter={StaticResource HexToBrush}}" />
+                                   FontSize="{StaticResource FontSizeCaption}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{Binding VisualState.ColorHex, Converter={StaticResource HexToBrush}}" />
+                                    <Style.Triggers>
+                                        <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
 
                         <!-- Model badge: letter-in-chip, reused verbatim from panel A. -->
                         <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,0,6,0">
-                            <Border Width="18" Height="18" CornerRadius="4"
-                                    Background="{Binding ModelBadge.ColorHex, Converter={StaticResource HexToBrush}}">
-                                <TextBlock Text="{Binding ModelBadge.Letter}" Foreground="White" FontSize="10" FontWeight="Bold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border Width="18" Height="18" CornerRadius="4">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{Binding ModelBadge.ColorHex, Converter={StaticResource HexToBrush}}" />
+                                        <Style.Triggers>
+                                            <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource OnAccentBrush}" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding ModelBadge.Letter}" FontSize="10" FontWeight="Bold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                            <Style.Triggers>
+                                                <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </Border>
                             <TextBlock Text="{Binding ModelVersion}" MinWidth="18" Margin="4,0,0,0" VerticalAlignment="Center"
-                                       FontSize="{StaticResource FontSizeCaption}"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                       Style="{StaticResource SecondaryTextStyle}" />
                         </StackPanel>
 
                         <!-- Effort ring: reused verbatim from panel A. Hidden (not an empty ring) for a
@@ -169,12 +204,22 @@
                         <!-- Row 1: the focused-state left accent bar, plus "duration · tokens · context". -->
                         <Rectangle Grid.Row="1" Grid.Column="0" Width="3" Height="18" Margin="0,4,0,0"
                                    HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5"
-                                   Fill="{Binding VisualState.ColorHex, Converter={StaticResource HexToBrush}}"
+                                   Fill="{StaticResource OnAccentBrush}"
                                    Visibility="{Binding IsFocused, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding DetailText}"
                                    Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                                   FontSize="{StaticResource FontSizeCaption}"
-                                   Foreground="{StaticResource TextMutedBrush}" />
+                                   FontSize="{StaticResource FontSizeCaption}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                    <Style.Triggers>
+                                        <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </Grid>
                 </Border>
             </DataTemplate>

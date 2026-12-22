@@ -22,12 +22,12 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <!--
-        Background is the theme's base (L0) black - it is what shows through for the split second
+        Background is the theme's pure terminal black - it is what shows through for the split second
         before WebView2 paints, so it must match wwwroot/xterm/index.html's own body background
-        (#0A0A0A) and terminal.js's xterm theme exactly, or the terminal flashes a lighter panel
+        (#000000) and terminal.js's xterm theme exactly, or the terminal flashes a lighter panel
         on every attach.
     -->
-    <Grid Background="{StaticResource BackgroundBaseBrush}">
+    <Grid Background="{StaticResource TerminalBackgroundBrush}">
         <wv2:WebView2 x:Name="Browser" />
     </Grid>
 </UserControl>

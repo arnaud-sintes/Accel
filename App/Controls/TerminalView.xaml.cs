@@ -160,13 +160,13 @@ public partial class TerminalView : UserControl, IDisposable
         // live window/panel resize (dragging the window border, or panel D's own splitters) the
         // WPF control's bounds update a frame or more ahead of the browser process's own resized
         // paint, so that gap - briefly - shows this default instead of whatever was already
-        // rendered. Against xterm's near-black theme (#0a0a0a, matching index.html's body and
+        // rendered. Against xterm's near-black theme (#000000, matching index.html's body and
         // this control's own Grid background above) that reads as a jarring white flash exactly
         // while resizing, i.e. "the terminal doesn't resize well" - not a rendering bug in the
         // page itself, just the wrong fallback color for the gap. Must be set before
         // EnsureCoreWebView2Async - DefaultBackgroundColor only takes effect at controller
         // creation, not on an already-initialized one.
-        Browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0xFF, 0x0A, 0x0A, 0x0A);
+        Browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0xFF, 0x00, 0x00, 0x00);
 
         // Disables Chromium's overlay scrollbars (the auto-hiding, native-drawn Fluent style
         // Windows 11 ships by default) for this WebView2 instance only. Confirmed empirically

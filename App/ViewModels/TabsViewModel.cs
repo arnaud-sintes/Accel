@@ -296,17 +296,17 @@ public sealed partial class TabViewModel : ObservableObject
         _ => string.Empty,
     };
 
-    /// <summary>Hex colour paired with <see cref="IconGlyph"/> - Session gets a neutral grey (matching
-    /// the tab strip's own default, unselected text colour), File gets Teal, and both GIT-section
-    /// kinds (single-pane and diff) share the same Danger red, since they are the same "family" of
+    /// <summary>Hex colour paired with <see cref="IconGlyph"/> - Session gets a neutral blue-grey (matching
+    /// the tab strip's own default, unselected text colour), File gets sky blue, and both GIT-section
+    /// kinds (single-pane and diff) share the same Danger rose, since they are the same "family" of
     /// tab and only need to differ by glyph shape, not colour.</summary>
     public string IconColorHex => Kind switch
     {
-        TabKind.Session => "#FFA9A9A9",
-        TabKind.Shell => "#FFE8C07D",
-        TabKind.File => "#FF6EC1D6",
-        TabKind.GitChange => "#FFE98F8F",
-        _ => "#FFA9A9A9",
+        TabKind.Session => "#FFBCC6DA",
+        TabKind.Shell => "#FFF6E08C",
+        TabKind.File => "#FF7FC4F0",
+        TabKind.GitChange => "#FFF5808F",
+        _ => "#FFBCC6DA",
     };
 
     /// <summary>The registry tabId, which is also the <c>--session-id</c> GUID and therefore the id panel

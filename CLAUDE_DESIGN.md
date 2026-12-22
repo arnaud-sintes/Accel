@@ -141,9 +141,9 @@ current, deliberate behavior (or explicitly deferred to a named future phase/tas
 ## 4. UI/XAML design system
 
 The entire visual language is centralized in `App/Theme.xaml`, documented in a large header
-comment as an explicit design system (self-described reference feel: "Linear / Raycast / Warp —
-true-black base, layered elevation, generous spacing, soft strokes instead of hard 1px gray
-chrome, rounded corners everywhere"). Individual windows/controls consume theme resources by key
+comment as an explicit design system ("Harbor": two navy planes, one apricot, a pure black work
+area; generous spacing, soft strokes instead of hard 1px gray chrome, rounded corners everywhere).
+Individual windows/controls consume theme resources by key
 and essentially never hardcode a color inline (the few hardcoded hex values that do exist, e.g.
 `MainWindow.xaml`'s `RunningFocusedBrush` group and `EffortBarsControl`'s per-level colors, are
 explicitly cross-referenced in comments to the C# constants they must stay in sync with —
@@ -153,19 +153,29 @@ though it's expressed in two places).
 **Elevation ladder (background layers, dark theme only — no light theme exists):**
 | Layer | Hex | Usage |
 |---|---|---|
-| L0 base | `#0A0A0A` | window / terminal surface |
-| L1 surface | `#121212` | side panels |
-| L2 elevated | `#191919` | title bar, tab strip, cards, inputs |
-| L3 overlay | `#212121` | popups, menus, tooltips, dialogs |
-| hover | `#2A2A2A` | hover overlay |
-| pressed | `#333333` | pressed overlay |
+| black | `#000000` | panel D: terminal, editor, diff, markdown preview (`TerminalBackgroundBrush`) |
+| L0 base | `#0B101B` | window, splitters, inputs |
+| L1 surface | `#151D2F` | sessions, files, agent graph, dialogs |
+| L2 elevated | `#25304A` | title bar, tab strip, git, MCP/Skills, cards |
+| L3 overlay | `#2F3C5A` | popups, menus, tooltips |
+| hover | `#33415F` | hover overlay |
+| pressed | `#3E4E70` | pressed overlay |
 
-**Accents:** primary pastel orange `#F0A868` (hover `#F7BE86`, pressed `#D28F52`, 15%/25% tint);
-complement teal-blue `#6EC1D6` (hover `#90D4E4`, pressed `#4E9CB0`, 15%/25% tint). Semantic colors:
-danger `#E98F8F`, warning `#E8C07D`, success `#8FCB9B`.
+The 60-30-10 split is counted over the chrome only (black excluded): navy, slate, then apricot.
+
+**Accents:** apricot `#F5B88F` (hover `#F9CDAF`, pressed `#DB9D73`) marks only the session you are in
+(its row, tab and graph card) plus the MCP/Skills call counts. Buttons do without it: primary is a
+near-white fill, secondary a white outline. Sky `#7FC4F0` is working state, code files and the focus
+ring. Semantic colors: danger `#F5808F`, warning `#F6E08C`, success `#9BE3AF`, violet `#C3B5F5`. Text:
+`#EFF2F8` / `#BCC6DA` / `#9CA8C0`, disabled `#66769A`.
+
+**Content on a solid apricot surface** must turn dark (`OnAccentBrush`). Set
+`controls:AccentSurface.IsOn` on the filled element; the attached property inherits down the tree, and
+text styles, `ActivityIndicator` and `EffortBarsControl` react to it. A new element shown inside a
+focused row, open tab or focused graph card needs the same trigger.
 
 **Typography:** `Segoe UI Variable Text` falling back to `Segoe UI` for body text; `Segoe UI
-Variable Display` for the display/title style; `Cascadia Code`/`Cascadia Mono`/`Consolas` for mono.
+Variable Display` for the display/title style; `Cascadia Mono`/`Consolas` for mono.
 Type scale: Caption 12, Body 14 (the WPF default is overridden to 14, not 12, "for the modern
 web-app density this UI wants"), BodyLarge 15, Subtitle 17, Title 20.
 
@@ -213,10 +223,9 @@ assistive tech through `TabViewModel.AutomationDescription`/`EditStateSuffix`, a
 own `AutomationProperties.Name` flips between "File content (editable)" and "File content
 (read-only)".
 
-**Selection vs. hover are always visually distinct fills** (teal tint for selection vs. neutral
-elevation overlay for hover), often reinforced with a left accent bar (`ListBoxItem`,
-`TreeViewItem`, `TabItemContainerStyle` all use a 2–3px `AccentBar` element that only becomes
-visible when selected).
+**Selection vs. hover** (`TreeViewItem`): a selected row has the hover fill plus a light left accent
+bar, so the bar tells them apart. The focused session row and the selected tab are filled solid
+apricot.
 
 ## 5. MVVM / UI architecture conventions
 

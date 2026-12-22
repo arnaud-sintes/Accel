@@ -13,7 +13,7 @@ public readonly record struct ModelBadge(string Letter, string ColorHex, bool Ma
     /// <summary>Rendered for any model id that matches nothing in the table.</summary>
     public static readonly ModelBadge Unmatched = new("?", UnmatchedColorHex, false);
 
-    public const string UnmatchedColorHex = "#FF6B7280"; // neutral gray - never the only signal (the letter differs too)
+    public const string UnmatchedColorHex = "#FF9CA8C0"; // neutral gray - never the only signal (the letter differs too)
 }
 
 /// <summary>
@@ -35,17 +35,17 @@ public static class ModelBadgeTable
 {
     private static readonly (string Prefix, string Letter, string ColorHex)[] Table =
     {
-        // Green - Haiku family (least complex).
-        ("claude-haiku", "H", "#FF10B981"),
+        // Mint - Haiku family (least complex).
+        ("claude-haiku", "H", "#FF9BE3AF"),
 
-        // Blue - Sonnet family.
-        ("claude-sonnet", "S", "#FF3B82F6"),
+        // Sky - Sonnet family.
+        ("claude-sonnet", "S", "#FF7FC4F0"),
 
-        // Purple - Opus family.
-        ("claude-opus", "O", "#FF9061F9"),
+        // Violet - Opus family.
+        ("claude-opus", "O", "#FFC3B5F5"),
 
-        // Amber - Fable family.
-        ("claude-fable", "F", "#FFF59E0B"),
+        // Butter - Fable family.
+        ("claude-fable", "F", "#FFF6E08C"),
     };
 
     /// <summary>Case-insensitive keyword fallback for the rendered <c>ModelDisplayName</c> form
@@ -56,10 +56,10 @@ public static class ModelBadgeTable
     /// lenient tier for a different input shape, not a second matching strategy.</summary>
     private static readonly (string Keyword, string Letter, string ColorHex)[] DisplayNameKeywords =
     {
-        ("opus", "O", "#FF9061F9"),
-        ("sonnet", "S", "#FF3B82F6"),
-        ("haiku", "H", "#FF10B981"),
-        ("fable", "F", "#FFF59E0B"),
+        ("opus", "O", "#FFC3B5F5"),
+        ("sonnet", "S", "#FF7FC4F0"),
+        ("haiku", "H", "#FF9BE3AF"),
+        ("fable", "F", "#FFF6E08C"),
     };
 
     /// <summary>

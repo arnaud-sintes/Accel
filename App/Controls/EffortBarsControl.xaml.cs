@@ -28,10 +28,15 @@ public partial class EffortBarsControl : UserControl
     private const double ShortestBar = 4;
     private const double HeightStep = 2;
 
-    // Theme.xaml's TealBrush, StrokeStrongBrush and AccentBrush, frozen once (same convention as ActivityIndicator).
-    private static readonly SolidColorBrush LitBrush = Freeze(Color.FromRgb(0x6E, 0xC1, 0xD6));
-    private static readonly SolidColorBrush DimBrush = Freeze(Color.FromRgb(0x45, 0x4B, 0x59));
-    private static readonly SolidColorBrush UltraBrush = Freeze(Color.FromRgb(0xF0, 0xA8, 0x68));
+    // Theme.xaml's TextPrimaryBrush, StrokeStrongBrush and SignalVioletBrush - then OnAccentBrush and
+    // AccentPressedBrush for a badge sitting on the accent - frozen once (same convention as ActivityIndicator).
+    private static readonly SolidColorBrush LitBrush = Freeze(Color.FromRgb(0xEF, 0xF2, 0xF8));
+    private static readonly SolidColorBrush DimBrush = Freeze(Color.FromRgb(0x66, 0x76, 0x9A));
+    private static readonly SolidColorBrush UltraBrush = Freeze(Color.FromRgb(0xC3, 0xB5, 0xF5));
+    private static readonly SolidColorBrush OnAccentLitBrush = Freeze(Color.FromRgb(0x0B, 0x10, 0x1B));
+    private static readonly SolidColorBrush OnAccentDimBrush = Freeze(Color.FromRgb(0xC2, 0x86, 0x5F));
+
+    private int _level;
 
     public EffortBarsControl()
     {
@@ -61,8 +66,13 @@ public partial class EffortBarsControl : UserControl
         }
     }
 
+    /// <summary>Redraws in the colours of the surface the badge now sits on (see <see cref="AccentSurface"/>).</summary>
+    internal void Repaint() => ApplyLevel(_level);
+
     private void ApplyLevel(int level)
     {
+        _level = level;
+        bool onAccent = AccentSurface.GetIsOn(this);
         int clamped = Math.Clamp(level, 0, EffortBarLevel.MaxBars);
         bool beyondTheLadder = clamped > BarCount;
 
@@ -70,7 +80,9 @@ public partial class EffortBarsControl : UserControl
         {
             var bar = (Rectangle)Bars.Children[i];
             bar.Height = beyondTheLadder ? Bars.Height : ShortestBar + i * HeightStep;
-            bar.Fill = beyondTheLadder ? UltraBrush : i < clamped ? LitBrush : DimBrush;
+            bar.Fill = onAccent
+                ? (beyondTheLadder || i < clamped ? OnAccentLitBrush : OnAccentDimBrush)
+                : beyondTheLadder ? UltraBrush : i < clamped ? LitBrush : DimBrush;
         }
 
         AutomationProperties.SetName(this, clamped == 0

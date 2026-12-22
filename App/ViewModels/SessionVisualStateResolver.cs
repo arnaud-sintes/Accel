@@ -21,9 +21,8 @@ public readonly record struct SessionVisualState(string Glyph, bool IsBold, stri
 /// columns are implemented and unit-tested regardless, so P3-T1 only has to supply a real boolean
 /// - the visual mapping itself needs no further work.</para>
 ///
-/// <para>The constants below are the single source of truth for both this resolver's own tests
-/// and <c>MainWindow.xaml</c>'s <c>ItemContainerStyle</c> triggers, referenced from XAML via
-/// <c>{x:Static}</c> so the two can never drift apart.</para>
+/// <para>The constants below colour panel E's state glyph. Panel A does not use them: its row names are
+/// light or dark according to the surface they sit on (see <c>MainWindow.xaml</c>'s state brushes).</para>
 /// </summary>
 public static class SessionVisualStateResolver
 {
@@ -34,19 +33,17 @@ public static class SessionVisualStateResolver
     /// P1-T4 collapses onto the same "not running" side of this axis).</summary>
     public const string IdleGlyph = "○";
 
-    /// <summary>Accent colour: running, focused. Dark-mode palette - see MainWindow.xaml's
-    /// RunningFocusedBrush/RunningBrush/IdleFocusedBrush/IdleBrush, which must stay in sync with
-    /// these four constants.</summary>
-    public const string RunningFocusedColorHex = "#FF4FC3F7";
+    /// <summary>Accent colour: running, focused. Harbor palette (Theme.xaml).</summary>
+    public const string RunningFocusedColorHex = "#FFF5B88F";
 
     /// <summary>Accent colour: running, not focused.</summary>
-    public const string RunningColorHex = "#FF66BB6A";
+    public const string RunningColorHex = "#FF9BE3AF";
 
     /// <summary>Accent colour: idle, focused.</summary>
-    public const string IdleFocusedColorHex = "#FF9FA8DA";
+    public const string IdleFocusedColorHex = "#FFEFF2F8";
 
     /// <summary>Accent colour: idle, not focused.</summary>
-    public const string IdleColorHex = "#FF9E9E9E";
+    public const string IdleColorHex = "#FF9CA8C0";
 
     public static SessionVisualState Resolve(bool isRunning, bool isFocused)
     {

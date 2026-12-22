@@ -13,10 +13,9 @@
         WindowChrome.IsHitTestVisibleInChrome="True" so they remain clickable instead of just
         dragging the window.
 
-        Modern-app caption treatment: 46x44 hit targets (was 44x36), an orange accent dot next to
-        the title as a small brand mark, minimize/maximize tinting teal-blue on hover, and close
-        tinting a muted red - so the caption row reads as part of the palette rather than as
-        leftover Win32 chrome.
+        Modern-app caption treatment: 46x44 hit targets (was 44x36), minimize/maximize tinting a
+        neutral overlay on hover and close turning rose - so the caption row reads as part of the
+        palette rather than as leftover Win32 chrome.
     -->
     <UserControl.Resources>
         <ResourceDictionary>
@@ -47,11 +46,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource TealTintBrush}" />
-                                <Setter Property="Foreground" Value="{StaticResource TealHoverBrush}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource TealTintStrongBrush}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource SurfacePressedBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -68,12 +67,12 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#FFC24A4A" />
-                                <Setter Property="Foreground" Value="White" />
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource DangerBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#FF9E3B3B" />
-                                <Setter Property="Foreground" Value="White" />
+                                <Setter TargetName="Bg" Property="Background" Value="#FFD4606F" />
+                                <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

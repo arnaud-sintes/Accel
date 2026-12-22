@@ -163,18 +163,17 @@
       fontWeight: "300",
       fontWeightBold: "600",
 
-      // Matches App/Theme.xaml's dark palette exactly - base black #0A0A0A (BackgroundBaseColor),
-      // near-white #F2F2F2 (TextPrimaryColor), pastel-orange caret #F0A868 (AccentColor) and a
-      // 25%-alpha teal-blue selection #6EC1D6 (TealTintStrongColor) - so the terminal is the same
-      // design system as the WPF chrome around it, not a separate one.
+      // From App/Theme.xaml - pure black #000000 (TerminalBackgroundBrush), near-white #F2F2F2 text,
+      // apricot caret #F5B88F (AccentColor) and a 25%-alpha sky selection #7FC4F0
+      // (TealTintStrongColor) - so the terminal is the same design system as the WPF chrome around it.
       // so there's no visible seam between the WPF chrome and panel D's terminal surface - xterm's
       // own default theme (see xterm.css) would otherwise not match the rest of the window exactly.
       theme: {
-        background: "#0a0a0a",
+        background: "#000000",
         foreground: "#f2f2f2",
-        cursor: "#f0a868",
-        cursorAccent: "#0a0a0a",
-        selectionBackground: "#6ec1d640",
+        cursor: "#f5b88f",
+        cursorAccent: "#000000",
+        selectionBackground: "#7fc4f040",
       },
     });
 

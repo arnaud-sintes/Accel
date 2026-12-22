@@ -60,7 +60,7 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
         // Same white-flash fix as TerminalView.InitializeAsync - must be set before
         // EnsureCoreWebView2Async, and must match this control's own HTML shell's body background
         // (BuildHtmlDocument below) rather than the terminal's.
-        Browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0xFF, 0x0A, 0x0A, 0x0A);
+        Browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0xFF, 0x00, 0x00, 0x00);
 
         var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: userDataFolder);
         await Browser.EnsureCoreWebView2Async(environment);
@@ -131,27 +131,27 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
             <meta charset="utf-8" />
             <style>
                 body {
-                    background: #0A0A0A;
-                    color: #F2F2F2;
+                    background: #000000;
+                    color: #EFF2F8;
                     font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
                     font-size: 14px;
                     line-height: 1.6;
                     padding: 16px 24px;
                     margin: 0;
                 }
-                h1, h2, h3, h4, h5, h6 { color: #F2F2F2; border-bottom: 1px solid #2B2B2B; padding-bottom: 4px; }
-                a { color: #6EC1D6; }
-                code { background: #191919; padding: 2px 5px; border-radius: 4px; font-family: Consolas, monospace; }
-                pre { background: #191919; padding: 12px; border-radius: 6px; overflow-x: auto; }
+                h1, h2, h3, h4, h5, h6 { color: #EFF2F8; border-bottom: 1px solid #25304A; padding-bottom: 4px; }
+                a { color: #7FC4F0; }
+                code { background: #151D2F; padding: 2px 5px; border-radius: 4px; font-family: Consolas, monospace; }
+                pre { background: #151D2F; padding: 12px; border-radius: 6px; overflow-x: auto; }
                 pre code { background: none; padding: 0; }
-                blockquote { border-left: 3px solid #2B2B2B; margin-left: 0; padding-left: 12px; color: #A9A9A9; }
+                blockquote { border-left: 3px solid #25304A; margin-left: 0; padding-left: 12px; color: #BCC6DA; }
                 table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; margin: 12px 0; }
-                th, td { border: 1px solid #3A3A3A; padding: 6px 10px; vertical-align: top; }
-                th { background: #191919; font-weight: 600; text-align: left; }
-                tbody tr:nth-child(even) { background: #111111; }
+                th, td { border: 1px solid #3A4767; padding: 6px 10px; vertical-align: top; }
+                th { background: #151D2F; font-weight: 600; text-align: left; }
+                tbody tr:nth-child(even) { background: #0B101B; }
                 input[type="checkbox"] { margin-right: 6px; }
-                del { color: #A9A9A9; }
-                hr { border: none; border-top: 1px solid #2B2B2B; }
+                del { color: #BCC6DA; }
+                hr { border: none; border-top: 1px solid #25304A; }
                 img { max-width: 100%; }
             </style>
             </head>

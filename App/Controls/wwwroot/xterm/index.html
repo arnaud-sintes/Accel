@@ -5,9 +5,9 @@
 <title>accel-terminal</title>
 <link rel="stylesheet" href="https://accel-terminal/xterm.css" />
 <style>
-  /* Base (L0) black from App/Theme.xaml - must match TerminalView.xaml's Grid background and
+  /* TerminalBackgroundBrush from App/Theme.xaml - must match TerminalView.xaml's Grid background and
      terminal.js's xterm theme, otherwise a lighter panel flashes before xterm paints. */
-  html, body { margin: 0; padding: 0; height: 100%; background: #0a0a0a; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #000000; }
   /* No padding here on purpose: FitAddon derives the column/row count from this element's box,
      and the integer cell-metrics correction in terminal.js assumes it un-padded. */
   #term { width: 100%; height: 100%; position: relative; }
@@ -63,6 +63,6 @@
   guaranteed to pick up the change. Bump this whenever terminal.js itself changes.
 -->
 <script src="https://accel-terminal/copytext.js?v=2"></script>
-<script src="https://accel-terminal/terminal.js?v=14"></script>
+<script src="https://accel-terminal/terminal.js?v=15"></script>
 </body>
 </html>

@@ -596,7 +596,7 @@ and guarantees they don't outlive the app even across crashes.
     no matches while closed, and re-runs its query whenever the document under it is replaced
     (`DocumentSearchBar.Refresh` from `ShowFileEditorDocument`, `Attach` per diff tab).
 - **`EffortBarsControl`** — signal bars rendering `Metrics.EffortBarLevel`'s 0–`MaxBars` scale: five rising
-  bars lit from `low` to `max` (all dim for 0/unknown); `ultracode` is five full-height orange bars.
+  bars lit from `low` to `max` (all dim for 0/unknown); `ultracode` is five full-height violet bars.
 - **`AgentGraphViewModel.cs`** (panel E, Phase 6) — a *second* reader on the same `ITelemetryFeed` instance
   and the same read-only `ISessionSelectionService` panel A uses, never a filtered view of
   `RootsPanelViewModel`'s own tree (panel A's node objects are rebuilt wholesale on every telemetry tick,
