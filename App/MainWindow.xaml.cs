@@ -1010,7 +1010,33 @@ public partial class MainWindow : Window
     /// selection path, not a special create-time one.</item>
     /// </list>
     /// </summary>
-    private void CreateSessionCore(string? initialWorkingDirectory)
+    private async void CreateSessionCore(string? initialWorkingDirectory)
+    {
+        // The model list may be re-read just below; a second click meanwhile must not open a second dialog.
+        if (_openingCreateSession)
+        {
+            return;
+        }
+
+        _openingCreateSession = true;
+        try
+        {
+            if (ModelCatalog is { } modelCatalog)
+            {
+                await modelCatalog.EnsureFreshAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(true);
+            }
+
+            OpenCreateSessionDialog(initialWorkingDirectory);
+        }
+        finally
+        {
+            _openingCreateSession = false;
+        }
+    }
+
+    private bool _openingCreateSession;
+
+    private void OpenCreateSessionDialog(string? initialWorkingDirectory)
     {
         // Falls back to the first configured root that still exists on disk if the caller didn't
         // have one (defensive only - CreateSessionAtRoot_Click always passes the right-clicked
@@ -1025,14 +1051,12 @@ public partial class MainWindow : Window
         // "(unattributed)" root's label or a root folder that no longer exists, neither of which is a
         // directory anyone can start a session in (see RootsPanelViewModel.ResolveWorkingDirectoryFor).
         initialWorkingDirectory ??= RootsPanel?.SelectedWorkingDirectory;
-        // The catalog is read at open time, not cached per window: a background discovery may have
-        // replaced it since the last time this dialog was opened, and the dialog is short-lived enough
-        // that reading the current value here is simpler than subscribing to CatalogChanged.
+        // The catalog is taken at open time: the dialog is short-lived, so it never changes under the user.
         var viewModel = new CreateSessionDialogViewModel(
             initialWorkingDirectory: initialWorkingDirectory,
             catalog: ModelCatalog?.Current,
             userDefaults: ModelCatalog?.UserDefaults,
-            catalogFailureNote: ModelCatalog?.FallbackNote);
+            catalogFailureNote: ModelCatalog?.FailureNote);
         var dialog = new CreateSessionDialog(viewModel) { Owner = this };
         dialog.ShowDialog();
 

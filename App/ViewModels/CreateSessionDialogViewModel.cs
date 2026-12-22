@@ -9,9 +9,8 @@ using Accel.Metrics;
 using Accel.Orchestration;
 
 /// <summary>
-/// P2-T6: the "Create session" popup's ViewModel - model/effort selection (reusing
-/// <see cref="ModelBadgeTable"/>/<see cref="EffortBarLevel"/>'s exact vocabularies, never a second
-/// list), a free-text extra-CLI-args field, and the argv-construction logic that turns a confirm
+/// P2-T6: the "Create session" popup's ViewModel - model/effort selection (from the
+/// <see cref="ModelCatalog"/> Claude Code lists), a free-text extra-CLI-args field, and the argv-construction logic that turns a confirm
 /// into a real launch: a fresh session GUID, <c>--session-id &lt;guid&gt; --name "&lt;display&gt;"</c>
 /// plus the model/effort/extra-args, built and validated as a real argument array all the way to
 /// <see cref="PtySession.CreateClaudeSpec"/> (locked-in decision 3 / the plan's hard security
@@ -101,15 +100,20 @@ public sealed partial class CreateSessionDialogViewModel : ObservableObject
 
         var defaults = userDefaults ?? UserModelDefaults.None;
 
-        // The user's configured model wins when the catalog actually offers it; otherwise the first
-        // row. Accel used to hardcode "Sonnet"/"medium" here, which silently overrode whatever the
-        // user had set in settings.json every time they created a session.
+        // Open on what Claude Code itself would run with no flag (it has already weighed settings.json and
+        // any organisation default), then on the settings.json model, then on the catalog's fallback.
         _selectedModelFamily =
-            _catalog.Find(defaults.Model)?.CliValue
+            _catalog.Find(_catalog.DefaultModel)?.CliValue
+            ?? _catalog.Find(defaults.Model)?.CliValue
             ?? _catalog.ResolveDefaultModel()
             ?? string.Empty;
 
-        _selectedEffortLevel = ResolveInitialEffort(_selectedModelFamily, defaults.EffortLevel);
+        // Claude Code's applied effort belongs to its default model only; for any other one the global
+        // settings.json level is the best that is known.
+        var isDefaultModel = string.Equals(
+            _catalog.Find(_catalog.DefaultModel)?.CliValue, _selectedModelFamily, StringComparison.OrdinalIgnoreCase);
+        _selectedEffortLevel = ResolveInitialEffort(
+            _selectedModelFamily, (isDefaultModel ? _catalog.DefaultEffort : null) ?? defaults.EffortLevel);
         _workingDirectory = initialWorkingDirectory;
     }
 
@@ -131,7 +135,7 @@ public sealed partial class CreateSessionDialogViewModel : ObservableObject
     /// </summary>
     public string CatalogSourceDescription => _catalog.DescribeSource(_catalogFailureNote);
 
-    // Set when reading Claude Code's model list was tried and refused (ModelCatalogService.FallbackNote), so
+    // Set when the last attempt to read Claude Code's model list failed (ModelCatalogService.FailureNote), so
     // the tooltip on the built-in list says why instead of claiming Claude Code was never asked.
     private readonly string? _catalogFailureNote;
 
@@ -140,7 +144,7 @@ public sealed partial class CreateSessionDialogViewModel : ObservableObject
     /// vocabulary. Empty when the selected model has no effort control at all (Haiku), which is what
     /// <see cref="EffortSupported"/> reports.
     /// </summary>
-    public IReadOnlyList<string> EffortLevels => ModelEffortTable.TiersFor(SelectedModelFamily, _catalog);
+    public IReadOnlyList<string> EffortLevels => _catalog.EffortTiersFor(SelectedModelFamily);
 
     /// <summary>Whether <see cref="SelectedModelFamily"/> recognizes an effort level at all. The view
     /// binds this to the Effort field's enabled state, and <see cref="BuildArguments"/> uses it to
@@ -170,7 +174,7 @@ public sealed partial class CreateSessionDialogViewModel : ObservableObject
     /// </summary>
     private string ResolveInitialEffort(string model, string? configured)
     {
-        var tiers = ModelEffortTable.TiersFor(model, _catalog);
+        var tiers = _catalog.EffortTiersFor(model);
         if (tiers.Count == 0)
         {
             return string.Empty;

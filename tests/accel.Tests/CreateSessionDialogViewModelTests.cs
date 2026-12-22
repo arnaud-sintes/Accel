@@ -34,7 +34,7 @@ public class CreateSessionDialogViewModelTests
     public void ModelFamilies_DefaultsToTheBuiltInCatalog()
     {
         var viewModel = new CreateSessionDialogViewModel();
-        Assert.Equal(ModelBadgeTable.Families, viewModel.ModelFamilies);
+        Assert.Equal(ModelCatalog.BuiltIn.Entries.Select(e => e.CliValue), viewModel.ModelFamilies);
     }
 
     [Fact]
@@ -80,23 +80,27 @@ public class CreateSessionDialogViewModelTests
     public void DefaultModel_WithNothingConfigured_IsNotSimplyTheFirstEntry()
     {
         var viewModel = new CreateSessionDialogViewModel();
-        Assert.Equal("Sonnet", viewModel.SelectedModelFamily);
+        Assert.Equal("sonnet", viewModel.SelectedModelFamily);
     }
 
     [Fact]
-    public void DefaultModel_PrefersTheCatalogsDiscoveredDefaultHint()
+    public void DefaultModelAndEffort_AreWhatClaudeCodeItselfWouldRun_OverTheSettingsFile()
     {
         var catalog = new ModelCatalog(
             new[]
             {
-                new ModelCatalogEntry("Haiku", "Haiku 4.5", null, Array.Empty<string>()),
-                new ModelCatalogEntry("Opus", "Opus 5", null, new[] { "low", "medium", "high" }),
+                new ModelCatalogEntry("claude-sonnet-5-6", "Sonnet 5.6", null, new[] { "low", "medium", "high" }, "sonnet"),
+                new ModelCatalogEntry("claude-sonnet-5-5", "Sonnet 5.5", null, new[] { "low", "medium", "high" }),
             },
             ModelCatalogSource.Discovered,
-            DefaultModelHint: "Opus 5");
+            DefaultModel: "claude-sonnet-5-5",
+            DefaultEffort: "high");
 
-        // Matched on the display name, which is how the picker's "Default (recommended)" row names it.
-        Assert.Equal("Opus", new CreateSessionDialogViewModel(catalog: catalog).SelectedModelFamily);
+        var viewModel = new CreateSessionDialogViewModel(
+            catalog: catalog, userDefaults: new UserModelDefaults("sonnet", "medium"));
+
+        Assert.Equal("claude-sonnet-5-5", viewModel.SelectedModelFamily);
+        Assert.Equal("high", viewModel.SelectedEffortLevel);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -110,7 +114,7 @@ public class CreateSessionDialogViewModelTests
         var viewModel = new CreateSessionDialogViewModel(
             userDefaults: new UserModelDefaults("Opus", "xhigh"));
 
-        Assert.Equal("Opus", viewModel.SelectedModelFamily);
+        Assert.Equal("opus", viewModel.SelectedModelFamily);
         Assert.Equal("xhigh", viewModel.SelectedEffortLevel);
     }
 
@@ -142,12 +146,15 @@ public class CreateSessionDialogViewModelTests
     // ---------------------------------------------------------------------------------------------
 
     [Fact]
-    public void EffortSupported_FalseForHaiku_TrueForOtherFamilies()
+    public void EffortSupported_FollowsWhatTheCatalogSaysOfTheSelectedModel()
     {
-        var viewModel = new CreateSessionDialogViewModel { SelectedModelFamily = "Haiku" };
+        var viewModel = new CreateSessionDialogViewModel(catalog: WithAndWithoutEffort())
+        {
+            SelectedModelFamily = "claude-haiku-4-5",
+        };
         Assert.False(viewModel.EffortSupported);
 
-        viewModel.SelectedModelFamily = "Opus";
+        viewModel.SelectedModelFamily = "claude-opus-5-6";
         Assert.True(viewModel.EffortSupported);
     }
 
@@ -186,11 +193,11 @@ public class CreateSessionDialogViewModelTests
     }
 
     [Fact]
-    public void BuildArguments_HaikuSelected_OmitsEffortEvenWhenOneIsSelected()
+    public void BuildArguments_ModelWithoutEffort_OmitsEffortEvenWhenOneIsSelected()
     {
-        var viewModel = new CreateSessionDialogViewModel
+        var viewModel = new CreateSessionDialogViewModel(catalog: WithAndWithoutEffort())
         {
-            SelectedModelFamily = "Haiku",
+            SelectedModelFamily = "claude-haiku-4-5",
             SelectedEffortLevel = "high",
         };
 
@@ -610,6 +617,10 @@ public class CreateSessionDialogViewModelTests
             Directory.Delete(workingDirectory, recursive: true);
         }
     }
+
+    private static ModelCatalog WithAndWithoutEffort() => Catalog(
+        new ModelCatalogEntry("claude-opus-5-6", "Opus 5.6", null, new[] { "low", "high" }),
+        new ModelCatalogEntry("claude-haiku-4-5", "Haiku 4.5", null, Array.Empty<string>()));
 
     private static ModelCatalog Catalog(params ModelCatalogEntry[] entries) =>
         new((IReadOnlyList<ModelCatalogEntry>)entries, ModelCatalogSource.Discovered);

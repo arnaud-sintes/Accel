@@ -47,7 +47,7 @@ public sealed partial class AgentGraphNodeViewModel : ObservableObject
 
         ModelBadge = ModelBadgeTable.Resolve(Columns.Model);
         EffortLevel = EffortBarLevel.Resolve(Columns.Effort);
-        ShowEffortBars = ModelEffortTable.SupportsEffort(ModelBadge);
+        ShowEffortBars = ModelEffortTable.SupportsEffort(ModelBadge, Columns.Effort);
         DisplayName = ResolveDisplayName();
         DetailText = $"{Columns.Duration} · {Columns.Tokens} · {Columns.Context}";
         TooltipText = BuildTooltipText();

@@ -525,6 +525,10 @@ public sealed class PtySession : IDisposable
         return spec;
     }
 
+    /// <summary>The variables that make a new `claude` think it is a sub-session of another one.</summary>
+    internal static readonly IReadOnlyList<string> ChildSessionMarkers =
+        new[] { "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE" };
+
     /// <summary>
     /// Reported bug: a session created through Accel's "Create session" dialog never appeared in
     /// panel A. Root-caused via a real launch: `claude` printed
@@ -553,12 +557,11 @@ public sealed class PtySession : IDisposable
     private static IReadOnlyDictionary<string, string?> MergeWithChildSessionMarkersStripped(
         IReadOnlyDictionary<string, string?>? callerOverrides)
     {
-        var merged = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        var merged = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var marker in ChildSessionMarkers)
         {
-            ["CLAUDE_CODE_CHILD_SESSION"] = null,
-            ["CLAUDE_CODE_SESSION_ID"] = null,
-            ["CLAUDECODE"] = null,
-        };
+            merged[marker] = null;
+        }
 
         if (callerOverrides is not null)
         {

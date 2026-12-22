@@ -14,8 +14,7 @@ using System.Text.Json.Nodes;
 ///
 /// <para><b>What is deliberately not read here.</b> The <c>modelPicker</c> settings field (custom
 /// or replacement rows, including <c>replaceBuiltInOptions</c>) is not parsed: Claude Code already
-/// applies it when rendering the picker, so <see cref="Accel.Orchestration.ModelCatalogProbe"/>
-/// observes the merged result. Re-implementing that merge here would be a second, divergent
+/// applies it to the list <see cref="Accel.Orchestration.ModelCatalogReader"/> asks it for. Re-implementing that merge here would be a second, divergent
 /// interpretation of a setting Accel does not own.</para>
 /// </summary>
 public sealed record UserModelDefaults(string? Model, string? EffortLevel)

@@ -88,14 +88,12 @@ if (args.Length > 0 && string.Equals(args[0], "tabs-e2e-smoke-test", StringCompa
 }
 
 // Hidden dev-only verb, same placement rules as the smoke tests above. Unlike them it launches a
-// real `claude.exe`, because the thing being exercised is Claude Code's own interactive /model
-// picker - the only surface that reports the model lineup and each model's effort ladder. It never
-// submits a prompt (no API cost), never writes the catalog cache, and only sends arrow keys and
-// Escape. Optional working directory: `model-picker-probe [dir]` (default: current), which must be
-// a directory Claude Code already trusts.
-if (args.Length > 0 && string.Equals(args[0], "model-picker-probe", StringComparison.Ordinal))
+// real `claude.exe`: `model-list-probe [--verify]` prints the models Claude Code lists, and with
+// --verify checks that each --model value runs that model. It sends no prompt (no API cost) and writes
+// no cache.
+if (args.Length > 0 && string.Equals(args[0], "model-list-probe", StringComparison.Ordinal))
 {
-    return Accel.Orchestration.ModelPickerProbeSmokeTest.Run(Console.Out, args.Length > 1 ? args[1] : null);
+    return Accel.Orchestration.ModelListSmokeTest.Run(Console.Out, args.Contains("--verify"));
 }
 
 // Combined-app entry point (post "one combined app" refactor): running `accel` with no
@@ -316,10 +314,8 @@ static async Task<int> RunCombinedAsync(int port, string? dumpRawDir, bool verbo
         // so the whole app shares one instance (and one cache read), and handed to the window rather
         // than passed through its ctor chain - see MainWindow.ModelCatalog.
         //
-        // Its constructor is synchronous and does no process work: it reads the on-disk cache, or
-        // falls back to ModelCatalog.BuiltIn. The expensive part - actually asking Claude Code what it
-        // offers, which drives a real TUI for ~15s - runs only when the cached catalog no longer
-        // matches the installed claude.exe, so a normal start does nothing at all here.
+        // Its constructor only reads the cached list. Claude Code is asked for a fresh one once the window
+        // is up (about a second, off the UI thread) and again when the dialog opens.
         var modelCatalog = new Accel.App.Services.ModelCatalogService();
         mainWindow = new Accel.App.MainWindow(rootsPanel, server.PtySessions, port, tabs, sessionRegistry, selection, agentGraph, filesPanel, gitPanel, mcpSkillsPanel);
 
@@ -331,30 +327,14 @@ static async Task<int> RunCombinedAsync(int port, string? dumpRawDir, bool verbo
         {
             rootsPanel.Start();
 
-            // Blocking, behind a modal "please wait", rather than a background refresh: the catalog
-            // feeds the Create-session dialog's model and effort pickers, and a user who opens that
-            // dialog in the first seconds after startup would otherwise be handed the stale built-in
-            // list while discovery was still running - the exact case the catalog exists to fix. The
-            // dialog appears only when there is something to learn (see RunIfNeeded), so this is one
-            // ~15s wait per Claude Code upgrade, not per start, and it is skippable.
-            //
-            // A configured root, never a temp directory: discovery has to run somewhere Claude Code
-            // already trusts, or it lands on the folder-trust gate and gives up (see
-            // ModelCatalogProbe.DiscoverAsync).
-            Accel.App.ModelCatalogUpdateDialog.RunIfNeeded(
-                mainWindow,
-                modelCatalog,
-                Accel.App.Services.ModelCatalogService.ResolveProbeDirectory(
-                    Accel.Server.RootFoldersConfig.Load()));
-
-            // Fire-and-forget rather than awaited: unlike the catalog check above, there is nothing
-            // downstream in this window that depends on knowing the answer, so it must never delay
-            // startup. GetLatestReleaseAsync never throws (see AccelUpdateProbe), so this has no
-            // failure mode worth observing beyond "no prompt appears".
+            // Neither is awaited: nothing in the window needs the answers to start.
+            _ = modelCatalog.RefreshAsync();
             _ = CheckForUpdateAsync(mainWindow);
         };
         mainWindow.Closed += (_, _) =>
         {
+            modelCatalog.Dispose();
+
             // Disposed immediately before rootsPanel.Dispose() - before feed.Dispose() - so the panel
             // unhooks from a feed that still exists.
             // Cancels an in-flight catalog discovery: its `claude` child is already owned by that
@@ -427,10 +407,7 @@ static async Task<int> RunCombinedAsync(int port, string? dumpRawDir, bool verbo
 /// <summary>
 /// Checks GitHub's latest release against <see cref="Accel.App.Controls.AppVersionInfo"/> and, if
 /// newer, offers to open the release page. Runs off the UI thread (the HTTP call), then marshals
-/// back onto <paramref name="owner"/>'s dispatcher only for the dialog itself - the same split
-/// <see cref="Accel.App.ModelCatalogUpdateDialog"/> uses via its captured <c>Progress&lt;string&gt;</c>
-/// context, just without a "please wait" step since nothing here blocks the window from being usable
-/// in the meantime.
+/// back onto <paramref name="owner"/>'s dispatcher only for the dialog itself.
 /// </summary>
 static async Task CheckForUpdateAsync(System.Windows.Window owner)
 {

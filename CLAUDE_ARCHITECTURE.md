@@ -41,12 +41,12 @@ install+server+UI mode described above (`RunCombinedAsync`).
 
 There are also seven hidden dev-only verbs (`pty-smoke-test`, `pty-session-smoke-test`,
 `pty-registry-stress-test`, `pty-shutdown-orphan-test`, `terminal-e2e-smoke-test`, `tabs-e2e-smoke-test`,
-`model-picker-probe`) checked by raw string comparison in `Program.cs` *before* `Cli/ArgParser.Parse`
+`model-list-probe`) checked by raw string comparison in `Program.cs` *before* `Cli/ArgParser.Parse`
 runs, so they never collide with the documented verb surface. They exercise `Orchestration`/`App`
 smoke/stress harnesses directly (real child processes, real WebView2/WPF) rather than being unit tests.
 All but the last launch `cmd.exe` rather than `claude.exe`, for a controllable child with no auth and no
-side effects; `model-picker-probe` is the one exception, since Claude Code's own `/model` picker is the
-thing it reads (it submits no prompt, so it bills nothing, and writes no cache).
+side effects; `model-list-probe` is the one exception, since what Claude Code lists is the thing it checks
+(it sends no prompt, so it bills nothing, and writes no cache).
 
 ### Startup sequence (`RunCombinedAsync`, in order)
 
@@ -151,16 +151,13 @@ self-invoked `accel.exe notify` calls) and (2) the top-level `statusLine`/`subag
 - **`UserModelDefaults.cs`** — reads the user's own `model`/`effortLevel` out of `settings.json`, used as
   the Create-session dialog's initial selection. Read-only, and never throws (a malformed settings file
   yields `None`). It deliberately does **not** parse the `modelPicker` field: Claude Code already applies
-  that when rendering its picker, so `ModelCatalogProbe` observes the merged result — re-implementing the
-  merge here would be a second, divergent interpretation of a setting Accel does not own.
-- **`ModelCatalogCache.cs`** — persists a discovered `ModelCatalog` to
-  `%USERPROFILE%\.claude\accel-model-catalog.json` (schema-versioned, temp-file-then-move). The freshness
-  key is the **claude.exe binary's identity** (path + size + last-write time), not a version string:
-  asking `claude --version` would mean spawning a process on every Accel start just to decide whether to
-  spawn another, while stat-ing the file is free and answers the same question. A `MaxAge` (14 days) is a
-  secondary backstop only, for lineup changes that don't touch the binary (entitlement/org-policy
-  changes). Every read is defensive — corrupt, absent, schema-mismatched, wrong-binary and stale all
-  degrade to "no cache", which degrades to `ModelCatalog.BuiltIn`.
+  it to the list it reports, so re-implementing the merge here would be a second, divergent interpretation
+  of a setting Accel does not own.
+- **`ModelCatalogCache.cs`** — persists the last `ModelCatalog` Claude Code listed to
+  `%USERPROFILE%\.claude\accel-model-catalog.json` (schema-versioned, temp-file-then-move). It does not
+  expire and is not tied to a `claude.exe`: the list is read again at every start and replaces it, and
+  because entries are concrete model ids an old list cannot launch a different model than its label. A
+  corrupt, absent or older-schema file degrades to `ModelCatalog.BuiltIn`.
 
 ### 2.3 `Versioning/` — Claude Code version probing and feature gates
 
@@ -284,24 +281,22 @@ self-invoked `accel.exe notify` calls) and (2) the top-level `statusLine`/`subag
   static, side-effect-free lookup tables shared between backend metrics computation and UI rendering
   (also reused directly by `Cli/MonitorTreeBuilder.cs` and UI controls): model id → badge letter/color,
   model id → context-window token size (with an "assumed, not matched" flag propagated through the
-  DTOs), effort level string → 0–6 bar level (**six** tiers: low/medium/high/xhigh/max/**ultracode** —
+  DTOs), effort level string → 0–6 bar level (low/medium/high/xhigh/max/ultracode —
   `EffortBarLevel.MaxBars` is derived from `Levels.Count`, pinned by a unit test, so the badge geometry
-  follows the vocabulary rather than a hardcoded number), and `ModelEffortTable.SupportsEffort(...)` /
-  `.TiersFor(...)` — whether a model recognizes the effort knob and with which tiers. Both take an
-  optional `ModelCatalog`: with one, the answer is what Claude Code itself reported for that model;
-  without, they fall back to the one rule Accel can state alone (Haiku has none, everything else takes
-  the full ladder). An unrecognized model degrades to "supports effort" rather than hiding the control,
-  since a tier the CLI rejects is clamped whereas a hidden tier is unrecoverable in the UI.
+  follows the vocabulary rather than a hardcoded number), and `ModelEffortTable.SupportsEffort(badge,
+  reportedEffort)` — whether panels A and E draw effort bars for a running session or agent: a reported
+  effort is always shown; without one, only Haiku hides them. None of these say which models or levels a
+  new session can be given; that is `ModelCatalog`, below.
+- **`ClaudeModelListParser.cs`** — pure: turns Claude Code's answer to the `initialize` and `get_settings`
+  control requests into a `ModelCatalog`. No model name, version scheme or effort vocabulary is assumed;
+  one unusable row is skipped rather than failing the list; and each row's `--model` value is the concrete
+  id its label names (`sonnet` → `claude-sonnet-5-6`), except where the alias means something else
+  (`opusplan`). Reads only the fields it needs: the reply also carries account details and settings.
 - **`ModelCatalog.cs`** — the models Accel offers and each one's own effort ladder, as an immutable
-  value. `ModelCatalog.BuiltIn` is the fallback, *derived from* the two tables above rather than typed
-  out again; a discovered catalog comes from `Orchestration/ModelCatalogProbe.cs`. An entry's empty
-  `EffortTiers` means "this model has no effort control", deliberately distinct from "tiers unknown".
-  Exists because the hardcoded assumption was measurably wrong: a real machine's picker offered four
-  rows *without* Fable (which Accel listed) but *with* a "Default (recommended)" row and an
-  "Opus (1M context)" variant (neither expressible), and every effort-capable row had six tiers rather
-  than five. The lineup also depends on the account's entitlements, so no compiled-in list can be right
-  for every user.
-
+  value. `ModelCatalog.BuiltIn` is the fallback for when Claude Code has never answered: its four family
+  aliases, labelled "(latest)" so it never names a version it might not launch. An entry's empty
+  `EffortTiers` means "this model has no effort control". `ModelLaunchValue` only guards what may go on a
+  command line, never the shape of a model name.
 ### 2.6 `Orchestration/` — PTY/process spawn, tracking, and teardown
 
 This is the most complex layer: it spawns Windows ConPTY-backed `claude` child processes, tracks them,
@@ -374,76 +369,18 @@ and guarantees they don't outlive the app even across crashes.
 - **`SlashCommandDriver.cs`** — drives a live session's slash commands by writing sanitized text to PTY
   stdin (`SlashCommandInputSanitizer` allowlists safe characters, rejects control chars/line separators)
   and polling `ClaudeSessionStatusFile` for a caller-supplied completion predicate — never by
-  screen-scraping terminal output. That rule still holds for everything driven through this class; the
-  one deliberate exception in the codebase is `ModelCatalogProbe` below, and it is an exception rather
-  than a precedent.
-- **`ModelCatalogProbe.cs` / `TerminalScreenBuffer.cs` / `ModelPickerScreen.cs`** — **the one place in
-  Accel allowed to parse rendered terminal output.** Discovers the model lineup and per-model effort
-  ladders by opening Claude Code's own `/model` picker in a headless `PtySession`, rendering the frames
-  through a minimal terminal emulator (`TerminalScreenBuffer`: CUP/ED/EL/CR/LF/scroll — naive escape
-  stripping yields every stale frame concatenated with the current one), and parsing the result
-  (`ModelPickerScreenParser`, anchored on the picker's row ordinals, not on model-name keywords).
+  screen-scraping terminal output.
+- **`ModelCatalogReader.cs`** — asks Claude Code which models it offers over its headless control protocol:
+  `claude -p --input-format stream-json --output-format stream-json --verbose --no-session-persistence
+  --safe-mode`, sent the `initialize` and `get_settings` control requests (what the Agent SDK's
+  `supportedModels()` uses), in an empty folder `%LOCALAPPDATA%\Accel\model-query`. About a second, no user
+  message (nothing billed), no hooks, plugins or MCP servers, no transcript, no folder-trust gate.
+  `ReadAppliedAsync` reports what a given `--model` would really run, which `model-list-probe --verify`
+  checks for every entry (Claude Code silently substitutes a model it will not serve). Failures (missing
+  CLI, signed out, time-out, no usable answer) are outcomes, not exceptions.
 
-  Why the exception exists: nothing else reports this. `--model`'s help lists only examples, there is no
-  `claude models` subcommand, no local cache holds a catalog, and the Anthropic `/v1/models` endpoint
-  needs an API key, returns API ids rather than `--model` aliases, and says nothing about effort.
-  Per-model effort is worse — `claude --model haiku --effort max` succeeds *silently* after clamping,
-  and no `--output-format json` field reports the clamp. So the choice was scraping or shipping a list
-  already known to be wrong. Name-probing was rejected: it can only confirm names Accel already
-  guessed, and each valid probe bills an API call.
-
-  The costs are contained, not hidden: no prompt is ever submitted (no API cost); only arrow keys and
-  Escape are sent, because the picker's footer is "Enter to set as default" and committing would
-  rewrite the user's own `model` setting; the picker shows only the *current* tier, so a ladder is read
-  by walking the (wrapping) slider one keypress at a time, driven off **which row the cursor is on**
-  rather than an index into an earlier snapshot; and every failure mode — auth wall, folder-trust gate,
-  unparseable redesign — degrades to `ModelCatalog.BuiltIn` rather than surfacing an error. The pure
-  halves are unit-tested against captured screens; the live drive is exercised by the
-  `model-picker-probe` dev verb.
-
-  **Why this area kept regressing, and what now prevents it.** ConPTY does not repaint a screen, it emits
-  the *difference* from the one it believes is on the terminal - cursor moves, `ESC[nC` skips over cells it
-  thinks are unchanged (even inside a word), only changed cells written. So the grid `TerminalScreenBuffer`
-  rebuilds must equal the console's exactly; any divergence leaves stale text in precisely the skipped cells
-  and surfaces glued onto a row ("Sonnet 5.5up", a context meter in a description). Every earlier fix cleaned
-  strings after parsing, which is why it came back. The defences, in the order a scrape meets them:
-  - **A conformant emulator.** `TerminalScreenBuffer` follows the real CSI grammar (parameter / intermediate /
-    final bytes - a sequence's bytes are never printed), implements everything that moves the cursor or
-    changes cells (ECH/DCH/ICH/IL/DL/SU/SD/REP, scroll margins, save/restore, alternate screen, wide and
-    zero-width characters, lazy wrap) and *counts* what it cannot (`ScreenRender.UnsupportedSequences`). A
-    property test (`TerminalScreenBufferDiffTests`) encodes random screen pairs the way conhost does and
-    requires the exact target screen back.
-  - **Readiness and stability.** The probe sends no key until the chat prompt is on screen
-    (`WaitForChatPromptAsync`: version banner + input-box rules; a login/trust gate or any other dialog means
-    nothing is sent), and reads the picker from a render that has stopped changing (`StableRenderAsync`), not
-    merely after a silence.
-  - **Structure over first-match.** `ModelPickerScreen.IsSound`: ordinals must run 1..N once each with at
-    most one row under the cursor. The walk parks on row 1 by asking the picker where the (wrapping) cursor is,
-    must visit every row, and returns entries in picker order.
-  - **Reject, don't repair.** A version token that is not pure digits-and-dots makes the label unreadable
-    (`ExtractCliValue` returns empty); an unreadable row, a duplicate launch value, or any unsupported escape
-    sequence fails the whole scrape. A repaired "5.5" can be right but "5.54" cannot be told from a real
-    version. Descriptions (only a tooltip) are dropped when implausible rather than failing the scrape.
-  - **Read twice.** After the walk the picker is closed, reopened and read again; the ordinals and labels must
-    be identical (`ConfirmByRereadingAsync`).
-  - **One validator at every boundary.** `Metrics/ModelCatalogValidator` (launch-value shape, display-name
-    shape, name/launch-value agreement, prose-only descriptions, effort-ladder shape, no duplicates, no
-    all-single-tier ladders) gates the probe's result, `ModelCatalogCache.TrySave`, `TryLoad`, and the
-    service's publish step. A failing catalog is never cached, never published, and a failing *cache* is read
-    as absent (schema 4 also retires every file an older version wrote). The cache additionally refuses a file
-    with no timestamp, and the service does not cache a result if `claude.exe` changed while it was read.
-  - **Diagnostics.** A rejected scrape writes `accel-model-catalog.rejected.txt` next to the cache: the reason
-    plus only the picker's own lines (rows, effort line, chrome) - never the raw stream, which carries the
-    working directory, plan and hook names. A later good discovery removes it.
-  - A rejection costs nothing: the app falls back to `ModelCatalog.BuiltIn`.
-  - **Remembered failures.** A rejected scrape caches nothing, so without a memory every start would repeat the
-    ~45s blocking update dialog. `Settings/ModelCatalogFailureMemo` writes `accel-model-catalog.failed.json`
-    (binary identity, time, reason) after a *refused read* - not after a login/trust gate, a missing `claude`
-    or a cancel, which are retried. While it is recent (24h) **and** the binary is the same one,
-    `ModelCatalogService.NeedsRefresh()` is false, so startup skips the scan and uses the built-in list; a
-    changed `claude.exe` or the cooldown running out lifts it, a successful read clears it, and an explicit
-    `RefreshAsync` never consults it. `ModelCatalogService.FallbackNote` feeds the model picker's tooltip so
-    it says the read was refused (and when it will be retried) instead of "not queried yet".
+  It replaced reading the interactive `/model` picker off the screen, which broke repeatedly as the lineup
+  and the picker's layout changed. Do not reintroduce screen parsing for this.
 
 ### 2.7 `App/` — WPF UI layer
 
@@ -762,24 +699,12 @@ and guarantees they don't outlive the app even across crashes.
   spawns nothing: it reads `ModelCatalogCache`, falling back to `ModelCatalog.BuiltIn`, so the UI has a
   usable catalog before any window opens.
 
-  Discovery itself is **blocking, behind a modal** (`App/ModelCatalogUpdateDialog`, shown from
-  `Program.cs`'s `Loaded` handler via `RunIfNeeded`) — but only when the cached catalog no longer
-  matches the installed claude.exe, so a normal start does no work and shows no dialog at all. The
-  modal is deliberate and replaced an earlier background refresh: the catalog feeds the Create-session
-  dialog's two pickers, and a user who created a session within the first ~15s silently got the
-  built-in fallback list — the exact failure the catalog exists to prevent. The wait is therefore one
-  per Claude Code upgrade, not per start, and it is skippable (Skip/Escape/close cancels the token; the
-  probe's child is reaped through its Job Object and the built-in catalog is kept). The dialog shows a
-  live status line fed from the probe's trace sink via `ModelCatalogService.Progress`, and its
-  construction is wrapped in a catch because XAML `StaticResource` lookups fail at *runtime* — a
-  renamed Theme.xaml key must not be able to stop the app from starting.
-  `BeginRefreshIfStale`/`CatalogChanged` remain as the tested, currently-unused non-blocking mode.
+  `RefreshAsync` (single-flight) is started, unawaited, from `Program.cs`'s `Loaded` handler. Opening the
+  Create-session dialog awaits `EnsureFreshAsync` for at most 3s, which reads again if the last successful
+  read is older than 5 minutes: the lineup follows what Anthropic serves, not only Claude Code updates. A
+  failed read keeps the list on screen, is described in the model picker's tooltip (`FailureNote`), and is
+  simply tried again next time; nothing about a failure is persisted.
 
-  The probe directory is a configured root from
-  `RootFoldersConfig.Load()`, never a temp directory, because Claude Code gates unknown directories
-  behind its folder-trust prompt and answering that on the user's behalf would persist a trust decision
-  Accel was never asked to make. Every failure leaves `Current` untouched and records
-  `LastRefreshOutcome`/`LastRefreshDetail`.
 - **Remaining `Services/`**: `CommonCliFlags` (permission-mode enum → `--permission-mode` argv),
   `ExtraArgsParser` (tokenizes free-text into a real argv array, quote-aware), `IFolderPickerService`/
   `IUserConfirmationService` (testable wrappers over WinForms folder picker / MessageBox),

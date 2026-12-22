@@ -7,15 +7,9 @@ namespace Accel.Metrics;
 /// <see cref="MaxBars"/> for the highest, 0 (nothing filled) for anything unrecognized/missing -
 /// never throws.
 ///
-/// <para><b>Six tiers, and why the count is measured rather than assumed.</b> This list used to end
-/// at "max", which was wrong: driving Claude Code's own <c>/model</c> effort slider through a full
-/// cycle (see <see cref="Accel.Orchestration.ModelCatalogProbe"/>) walks
-/// <c>low → medium → high → xhigh → max → ultracode</c> and then wraps, so there is a sixth tier
-/// above "max" that Accel previously could neither name nor render. That is exactly the drift a
-/// hardcoded vocabulary invites, which is why <see cref="Accel.Metrics.ModelCatalog"/> now prefers a
-/// discovered ladder over this list wherever a per-model answer is available. This list remains the
-/// built-in floor: the resolver still has to map a tier name to a bar count when no discovery has
-/// run, and older transcripts still carry tier names for models that no longer exist.</para>
+/// <para>This is how a tier name is drawn, not which tiers a model offers: that comes from Claude Code
+/// (<see cref="Accel.Metrics.ModelCatalog"/>). "ultracode" stays here because a running session can
+/// report it, though it is a mode and not a level Claude Code lists.</para>
 ///
 /// <para>Which models recognize the knob at all is a separate question, answered by
 /// <see cref="ModelEffortTable"/> - there is exactly one effort vocabulary in this codebase, not a

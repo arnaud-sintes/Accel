@@ -88,7 +88,7 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
         ShowModelBadge = Kind == RootsPanelNodeKind.Session || Kind == RootsPanelNodeKind.Agent;
 
         EffortLevel = ShowModelBadge ? EffortBarLevel.Resolve(Columns.Effort) : 0;
-        ShowEffortBars = ShowModelBadge && ModelEffortTable.SupportsEffort(ModelBadge);
+        ShowEffortBars = ShowModelBadge && ModelEffortTable.SupportsEffort(ModelBadge, Columns.Effort);
 
         _automationDescription = BuildAutomationDescription();
         TooltipText = BuildTooltipText();
