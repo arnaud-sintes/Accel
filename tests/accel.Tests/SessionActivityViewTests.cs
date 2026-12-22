@@ -62,16 +62,6 @@ public class SessionActivityViewTests
     }
 
     [Fact]
-    public void ALiveSubAgentRow_IsWorking_ByDefinition()
-    {
-        var (vm, feed, _) = Build();
-        var session = TelemetryFixtures.Session("s", isLive: true, agents: new[] { TelemetryFixtures.Agent("ag-1") }) with { Activity = "working" };
-        feed.Publish(Tree(session));
-
-        Assert.Equal(SessionActivity.Working, Node(vm, "ag-1").Activity);
-    }
-
-    [Fact]
     public void TheState_IsSaidInTheTooltip_AndToAssistiveTech()
     {
         var (vm, feed, _) = Build();
@@ -180,6 +170,7 @@ public class SessionActivityViewTests
         tab.Activity = SessionActivity.Idle;
         Assert.True(tab.IsIdle);
         Assert.Contains("Idle.", tab.AutomationDescription);
+        Assert.Equal(SessionActivity.None, tab.ShownActivity); // no icon on an idle tab
     }
 
     [Fact]

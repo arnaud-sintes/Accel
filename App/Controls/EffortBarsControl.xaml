@@ -5,7 +5,7 @@
     <!--
         Effort as signal bars: five bars of rising height, lit from the left for low (1) to max (5); level 0
         (unknown) leaves them all dim. Ultracode (6), a mode beyond the ladder, is drawn as five full-height
-        orange bars - a different shape as well as a different colour. Filled in by EffortBarsControl.xaml.cs.
+        violet bars - a different shape as well as a different colour. Filled in by EffortBarsControl.xaml.cs.
     -->
     <Canvas x:Name="Bars" Width="14" Height="12" />
 </UserControl>

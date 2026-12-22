@@ -365,9 +365,10 @@ public sealed partial class TabViewModel : ObservableObject
     /// <summary>Whether the tab shows an activity indicator at all.</summary>
     public bool ShowsActivity => Kind == TabKind.Session && !HasEnded && Activity != Accel.Metrics.SessionActivity.None;
 
-    /// <summary>What the tab's indicator shows: <see cref="Activity"/> for a running session tab, none for every
-    /// other tab and for an ended session.</summary>
-    public Accel.Metrics.SessionActivity ShownActivity => ShowsActivity ? Activity : Accel.Metrics.SessionActivity.None;
+    /// <summary>What the tab's indicator shows: only <see cref="Accel.Metrics.SessionActivity.Working"/>, for a
+    /// running session tab. An idle session has no tab icon (panel A keeps the idle ring).</summary>
+    public Accel.Metrics.SessionActivity ShownActivity =>
+        IsWorking ? Accel.Metrics.SessionActivity.Working : Accel.Metrics.SessionActivity.None;
 
     /// <summary>For XAML triggers: shown as working.</summary>
     public bool IsWorking => ShowsActivity && Activity == Accel.Metrics.SessionActivity.Working;

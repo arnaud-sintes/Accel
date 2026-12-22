@@ -8,7 +8,7 @@ using System.Windows.Media.Animation;
 using Accel.Metrics;
 
 /// <summary>
-/// The small working / idle badge shown on a session row in panel A and on its tab in panel C.
+/// The small working / idle badge shown on a session row in panel A, and on its tab in panel C while working.
 ///
 /// <list type="bullet">
 /// <item><b>Working</b> - a sky-blue three-quarter ring that turns.</item>
@@ -19,9 +19,8 @@ using Accel.Metrics;
 /// <para>State is carried three ways - shape (open arc vs closed ring), motion, and colour - plus the tooltip and
 /// automation name, so it is never colour-only. The turning is a single <see cref="RotateTransform"/> animation
 /// that only runs while the element is actually visible and loaded (a tree row that is scrolled away or a hidden
-/// panel costs nothing), and not at all when Windows' animations are switched off
-/// (<see cref="SystemParameters.ClientAreaAnimation"/>): the arc then simply sits there, still distinct from the
-/// ring.</para>
+/// panel costs nothing). It turns even when Windows' "Animation effects" are off: the motion is what says the
+/// session is busy, and it is 12 pixels wide.</para>
 ///
 /// <para>Self-drawing (<see cref="OnRender"/>) rather than a template, like <see cref="EffortBarsControl"/>: a row
 /// is created for every session on every rebuild, so each one stays as cheap as a single visual.</para>
@@ -34,6 +33,13 @@ public sealed class ActivityIndicator : FrameworkElement
         typeof(ActivityIndicator),
         new FrameworkPropertyMetadata(SessionActivity.None, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender, OnStateChanged));
 
+    /// <summary>Turns the idle ring amber with a dot in it: a session is waiting for the user.</summary>
+    public static readonly DependencyProperty AttentionProperty = DependencyProperty.Register(
+        nameof(Attention),
+        typeof(bool),
+        typeof(ActivityIndicator),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((ActivityIndicator)d).UpdateText()));
+
     private const double Size = 12.0;
     private const double Thickness = 1.8;
 
@@ -42,6 +48,7 @@ public sealed class ActivityIndicator : FrameworkElement
     private static readonly Pen IdlePen = MakePen(Color.FromRgb(0x9C, 0xA8, 0xC0), roundCaps: false);
     private static readonly Pen OnAccentWorkingPen = MakePen(Color.FromRgb(0x0B, 0x10, 0x1B), roundCaps: true);
     private static readonly Pen OnAccentIdlePen = MakePen(Color.FromRgb(0x0B, 0x10, 0x1B), roundCaps: false);
+    private static readonly Pen AttentionPen = MakePen(Color.FromRgb(0xF6, 0xE0, 0x8C), roundCaps: false);
     private static readonly Geometry RingGeometry = MakeRing();
     private static readonly Geometry ArcGeometry = MakeArc();
 
@@ -70,6 +77,12 @@ public sealed class ActivityIndicator : FrameworkElement
         set => SetValue(StateProperty, value);
     }
 
+    public bool Attention
+    {
+        get => (bool)GetValue(AttentionProperty);
+        set => SetValue(AttentionProperty, value);
+    }
+
     protected override Size MeasureOverride(Size availableSize) =>
         State == SessionActivity.None ? new Size(0, 0) : new Size(Size, Size);
 
@@ -80,6 +93,10 @@ public sealed class ActivityIndicator : FrameworkElement
         {
             case SessionActivity.Working:
                 drawingContext.DrawGeometry(null, onAccent ? OnAccentWorkingPen : WorkingPen, ArcGeometry);
+                break;
+            case SessionActivity.Idle when Attention:
+                drawingContext.DrawGeometry(null, AttentionPen, RingGeometry);
+                drawingContext.DrawEllipse(AttentionPen.Brush, null, new Point(Size / 2.0, Size / 2.0), 2, 2);
                 break;
             case SessionActivity.Idle:
                 drawingContext.DrawGeometry(null, onAccent ? OnAccentIdlePen : IdlePen, RingGeometry);
@@ -93,27 +110,34 @@ public sealed class ActivityIndicator : FrameworkElement
         var state = (SessionActivity)e.NewValue;
 
         indicator.Visibility = state == SessionActivity.None ? Visibility.Collapsed : Visibility.Visible;
-        indicator.ToolTip = state switch
+        indicator.UpdateText();
+        indicator.UpdateAnimation();
+    }
+
+    private void UpdateText()
+    {
+        var state = State;
+        ToolTip = state switch
         {
+            SessionActivity.Idle when Attention => "A session is waiting for you",
             SessionActivity.Working => "Working",
             SessionActivity.Idle => "Idle - waiting for your next prompt",
             _ => null,
         };
-        AutomationProperties.SetName(indicator, state switch
+        AutomationProperties.SetName(this, state switch
         {
+            SessionActivity.Idle when Attention => "Waiting for you",
             SessionActivity.Working => "Working",
             SessionActivity.Idle => "Idle",
             _ => string.Empty,
         });
-
-        indicator.UpdateAnimation();
     }
 
     /// <summary>Runs the turning only while it can be seen and is wanted; stops it (and releases the clock)
     /// otherwise.</summary>
     private void UpdateAnimation()
     {
-        bool shouldAnimate = State == SessionActivity.Working && IsVisible && IsLoaded && SystemParameters.ClientAreaAnimation;
+        bool shouldAnimate = State == SessionActivity.Working && IsVisible && IsLoaded;
         if (shouldAnimate == _animating)
         {
             return;
@@ -122,9 +146,15 @@ public sealed class ActivityIndicator : FrameworkElement
         _animating = shouldAnimate;
         if (shouldAnimate)
         {
+            // Started "in the past" by the clock's own phase: panel A recreates its rows on a change, and a new
+            // indicator must carry on turning where the old one was instead of jumping back to 12 o'clock.
             _rotation.BeginAnimation(
                 RotateTransform.AngleProperty,
-                new DoubleAnimation(0, 360, new Duration(TimeSpan.FromSeconds(1.0))) { RepeatBehavior = RepeatBehavior.Forever });
+                new DoubleAnimation(0, 360, new Duration(TimeSpan.FromSeconds(1.0)))
+                {
+                    BeginTime = TimeSpan.FromMilliseconds(-(Environment.TickCount64 % 1000)),
+                    RepeatBehavior = RepeatBehavior.Forever,
+                });
         }
         else
         {

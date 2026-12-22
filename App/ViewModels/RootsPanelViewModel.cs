@@ -18,8 +18,10 @@ public enum RootsPanelNodeKind
 {
     Root,
     Session,
-    Agent,
     Placeholder,
+
+    /// <summary>A parent folder that is not a root itself, only there to group the roots below it.</summary>
+    Folder,
 }
 
 /// <summary>
@@ -66,7 +68,6 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
         // activity comes from the tree. Anything else has nothing to indicate.
         Activity = kind switch
         {
-            RootsPanelNodeKind.Agent => state == MonitorNodeState.Live ? SessionActivity.Working : SessionActivity.None,
             RootsPanelNodeKind.Session => state == MonitorNodeState.Live ? activity : SessionActivity.None,
             _ => SessionActivity.None,
         };
@@ -82,10 +83,10 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
 
         _visualState = SessionVisualStateResolver.Resolve(IsRunning, IsFocused);
 
-        ModelBadge = (Kind == RootsPanelNodeKind.Session || Kind == RootsPanelNodeKind.Agent) && !string.IsNullOrEmpty(Columns.Model)
+        ModelBadge = Kind == RootsPanelNodeKind.Session && !string.IsNullOrEmpty(Columns.Model)
             ? ModelBadgeTable.Resolve(Columns.Model)
             : ModelBadge.Unmatched;
-        ShowModelBadge = Kind == RootsPanelNodeKind.Session || Kind == RootsPanelNodeKind.Agent;
+        ShowModelBadge = Kind == RootsPanelNodeKind.Session;
         ModelVersion = ShowModelBadge ? ModelVersionLabel.From(Columns.Model) : string.Empty;
 
         EffortLevel = ShowModelBadge ? EffortBarLevel.Resolve(Columns.Effort) : 0;
@@ -110,23 +111,62 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
     /// now lives in <see cref="TooltipText"/> instead. Agent/placeholder rows keep rendering the full
     /// <see cref="Text"/> unchanged: an agent's <see cref="MonitorRowColumns.Name"/> can be empty (an
     /// unnamed agent), where falling back to the plain name would render a blank row.</summary>
-    public string DisplayText => Kind switch
+    public string DisplayText => NestedLabel ?? Kind switch
     {
         RootsPanelNodeKind.Root or RootsPanelNodeKind.Session when !string.IsNullOrEmpty(Columns.Name) => Columns.Name,
         _ => Text,
     };
 
-    /// <summary>A root row's "(N sessions, M running)" summary, in the least-emphasized form (a
-    /// plain, non-bold suffix appended after <see cref="DisplayText"/>'s bold path) - the one piece
-    /// of <see cref="Text"/>'s decoration that stays visible in the row itself rather than moving
-    /// into <see cref="TooltipText"/>, since it is a summary of the row's own children, not detail
-    /// about a single session. Empty for every non-root row, and for an empty root (no
-    /// "(0 sessions...)" - see <c>MonitorTreeBuilder.BuildRootNode</c>, which likewise never
-    /// synthesizes that count for a root with no sessions).</summary>
-    public string RootSummarySuffix =>
-        Kind == RootsPanelNodeKind.Root && !string.IsNullOrEmpty(Columns.Context)
-            ? $" ({Columns.Context})"
-            : string.Empty;
+    /// <summary>What a folder row nested under another one shows: its path below that row (see
+    /// <see cref="FolderTree"/>). Null for a top-level row. Set while the tree is built, before the row is shown.</summary>
+    internal string? NestedLabel { get; set; }
+
+    /// <summary>A root or grouping folder: a row that can hold other folders.</summary>
+    internal bool IsFolderRow => Kind is RootsPanelNodeKind.Root or RootsPanelNodeKind.Folder;
+
+    /// <summary>Every session row of this folder and of every folder below it.</summary>
+    private IEnumerable<RootsPanelNodeViewModel> SessionsInTree =>
+        Children.SelectMany(c => c.IsFolderRow ? c.SessionsInTree : c.Kind == RootsPanelNodeKind.Session ? [c] : []);
+
+    /// <summary>A name drawn faded: a closed session, or a folder with no open session at any depth.</summary>
+    public bool IsDimmed => Kind == RootsPanelNodeKind.Session ? !IsRunning
+        : IsFolderRow && !SessionsInTree.Any(n => n.IsRunning);
+
+    /// <summary>Whether a collapsed folder hides a session that is waiting for the user - drawn amber.</summary>
+    public bool FolderNeedsYou => IsFolderRow && !IsExpanded && SessionsInTree.Any(n => n.IsWaiting);
+
+    /// <summary>
+    /// What a collapsed folder says about the sessions it hides: idle (amber) when one is waiting for the user,
+    /// else working when one is busy, else idle when one is waiting for its next prompt, else nothing. An
+    /// expanded folder shows nothing, its rows speak for themselves.
+    /// </summary>
+    public SessionActivity FolderActivity
+    {
+        get
+        {
+            if (!IsFolderRow || IsExpanded)
+            {
+                return SessionActivity.None;
+            }
+
+            if (FolderNeedsYou)
+            {
+                return SessionActivity.Idle;
+            }
+
+            var sessions = SessionsInTree.ToList();
+            return sessions.Any(n => n.Activity == SessionActivity.Working) ? SessionActivity.Working
+                : sessions.Any(n => n.Activity == SessionActivity.Idle) ? SessionActivity.Idle
+                : SessionActivity.None;
+        }
+    }
+
+    internal void NotifyFolderStateChanged()
+    {
+        OnPropertyChanged(nameof(IsDimmed));
+        OnPropertyChanged(nameof(FolderNeedsYou));
+        OnPropertyChanged(nameof(FolderActivity));
+    }
 
     public RootsPanelNodeKind Kind { get; }
 
@@ -315,6 +355,8 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
     public ObservableCollection<RootsPanelNodeViewModel> Children { get; } = new();
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FolderActivity))]
+    [NotifyPropertyChangedFor(nameof(FolderNeedsYou))]
     private bool _isExpanded;
 
     [ObservableProperty]
@@ -340,7 +382,7 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
         {
             RootsPanelNodeKind.Root => "Root",
             RootsPanelNodeKind.Session => "Session",
-            RootsPanelNodeKind.Agent => "Agent",
+            RootsPanelNodeKind.Folder => "Folder",
             _ => "Row",
         };
 
@@ -352,7 +394,7 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
             _ => string.Empty,
         };
 
-        return Kind is RootsPanelNodeKind.Session or RootsPanelNodeKind.Agent
+        return Kind == RootsPanelNodeKind.Session
             ? $"{kindLabel}: {Text}. {VisualState.AutomationName}.{activity}"
             : $"{kindLabel}: {Text}.{(IsFavorite ? " Favorite." : string.Empty)}";
     }
@@ -364,13 +406,12 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
             return Text;
         }
 
-        string kindLabel = Kind == RootsPanelNodeKind.Agent ? "Agent" : "Session";
         string model = string.IsNullOrEmpty(Columns.Model) ? "unknown-model" : Columns.Model;
         string effort = string.IsNullOrEmpty(Columns.Effort) ? "?" : Columns.Effort;
 
         string tooltip = string.IsNullOrEmpty(Columns.Context)
-            ? $"{kindLabel} {Columns.Id} — {model} — effort={effort}"
-            : $"{kindLabel} {Columns.Id} — {model} — effort={effort} — {Columns.Context}";
+            ? $"Session {Columns.Id} — {model} — effort={effort}"
+            : $"Session {Columns.Id} — {model} — effort={effort} — {Columns.Context}";
 
         // Appended only when there is actual data - "" (root/placeholder rows built with the
         // legacy 6-arg MonitorRowColumns constructor) and the formatted "no data" em dash
@@ -517,8 +558,9 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>The root-level rows: every configured root, in config order, plus the synthetic
-    /// "(unattributed)" node last when it exists - same order as <c>MonitorForm.RenderTree</c>.</summary>
+    /// <summary>The top-level rows. The configured roots are arranged by parent folder (see
+    /// <see cref="FolderTree"/>), so most of them sit below another row; the synthetic "(unattributed)" node comes
+    /// last when it exists.</summary>
     public ObservableCollection<RootsPanelNodeViewModel> Roots { get; } = new();
 
     /// <summary>Human-readable feed status, mirroring <c>MonitorForm</c>'s status strip (including
@@ -562,20 +604,8 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
             return null;
         }
 
-        foreach (var root in Roots)
-        {
-            if (root.Key == key)
-            {
-                return root.Key;
-            }
-
-            if (EnumerateAll(root.Children).Any(n => n.Key == key))
-            {
-                return root.Key;
-            }
-        }
-
-        return null;
+        // The nearest folder row at or above the node: roots can sit inside other roots.
+        return FindChain(key)?.LastOrDefault(n => n.IsFolderRow)?.Key;
     }
 
     /// <summary>
@@ -587,7 +617,11 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
     public string? RootPathContaining(string? path) =>
         ProjectPaths.LongestContainingRoot(
             path,
-            Roots.Where(r => r.Kind == RootsPanelNodeKind.Root && Path.IsPathRooted(r.Key)).Select(r => r.Key));
+            RootRows.Where(r => Path.IsPathRooted(r.Key)).Select(r => r.Key));
+
+    /// <summary>Every configured root's row, wherever it sits in the tree, in display order.</summary>
+    private IEnumerable<RootsPanelNodeViewModel> RootRows =>
+        EnumerateAll(Roots).Where(n => n.Kind == RootsPanelNodeKind.Root);
 
     /// <summary>
     /// Selects (and so shows) the root row that hosts <paramref name="path"/> - what clicking a file tab
@@ -603,13 +637,14 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var node = Roots.FirstOrDefault(r => r.Kind == RootsPanelNodeKind.Root && r.Key == rootPath);
-        if (node is null || !node.IsVisible)
+        var chain = FindChain(rootPath);
+        if (chain is null || !chain[^1].IsVisible)
         {
             return;
         }
 
-        node.IsSelected = true;
+        ExpandAncestors(chain);
+        chain[^1].IsSelected = true;
     }
 
     /// <summary>
@@ -628,7 +663,7 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
     /// started at all.</para>
     /// </summary>
     public string? FirstAvailableRootPath =>
-        Roots.FirstOrDefault(r => r.Kind == RootsPanelNodeKind.Root && Directory.Exists(r.Key))?.Key;
+        RootRows.FirstOrDefault(r => Directory.Exists(r.Key))?.Key;
 
     /// <summary>
     /// The working directory a session row should be <i>launched</i> in ("Resume session" /
@@ -765,10 +800,35 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
     private bool _showFavoritesOnly;
 
     /// <summary>The favorites filter is on and no listed root is a favorite - the panel says what to do.</summary>
-    public bool HasNoFavoriteToShow => ShowFavoritesOnly && !Roots.Any(r => r.IsFavorite);
+    public bool HasNoFavoriteToShow => ShowFavoritesOnly && !RootRows.Any(r => r.IsFavorite);
+
+    /// <summary>The folders opened to show a favorite inside them, closed again when the filter goes off.</summary>
+    private readonly HashSet<string> _expandedForFavorites = new(StringComparer.OrdinalIgnoreCase);
 
     partial void OnShowFavoritesOnlyChanged(bool value)
     {
+        if (value)
+        {
+            foreach (var favorite in RootRows.Where(r => r.IsFavorite).ToList())
+            {
+                var chain = FindChain(favorite.Key)!;
+                foreach (var parent in chain.Take(chain.Count - 1).Where(p => !p.IsExpanded))
+                {
+                    parent.IsExpanded = true;
+                    _expandedForFavorites.Add(parent.Key);
+                }
+            }
+        }
+        else
+        {
+            foreach (var node in EnumerateAll(Roots).Where(n => _expandedForFavorites.Contains(n.Key)))
+            {
+                node.IsExpanded = false;
+            }
+
+            _expandedForFavorites.Clear();
+        }
+
         ApplyFilter();
         OnPropertyChanged(nameof(HasNoFavoriteToShow));
     }
@@ -833,9 +893,29 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
         {
             foreach (var root in Roots)
             {
-                root.IsVisible &= root.IsFavorite;
+                ApplyFavoritesRecursive(root);
             }
         }
+    }
+
+    /// <summary>A folder stays listed when it is a favorite or holds one; only a favorite shows its own sessions.</summary>
+    private static bool ApplyFavoritesRecursive(RootsPanelNodeViewModel folder)
+    {
+        bool holdsFavorite = false;
+        foreach (var child in folder.Children)
+        {
+            if (child.IsFolderRow)
+            {
+                holdsFavorite |= ApplyFavoritesRecursive(child);
+            }
+            else if (!folder.IsFavorite)
+            {
+                child.IsVisible = false;
+            }
+        }
+
+        folder.IsVisible &= folder.IsFavorite || holdsFavorite;
+        return folder.IsVisible;
     }
 
     private bool ApplyFilterRecursive(RootsPanelNodeViewModel node, string search)
@@ -898,6 +978,8 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
         }
 
         RootFolderEditor.AddRoot(_configPath, folder);
+        // It may land inside a collapsed folder: the rebuild that lists it opens the way there.
+        _pendingRevealKey = folder;
         // The new folder is not a favorite yet: keeping the filter on would hide what was just added.
         ShowFavoritesOnly = false;
         _feed.RequestRefresh();
@@ -1082,14 +1164,13 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
     public void RevealRoot(string? path)
     {
         string? rootPath = RootPathContaining(path);
-        var node = rootPath is null
-            ? null
-            : Roots.FirstOrDefault(r => r.Kind == RootsPanelNodeKind.Root && r.Key == rootPath);
-        if (node is not null && node.IsVisible)
+        var chain = FindChain(rootPath);
+        if (chain is not null && chain[^1].IsVisible)
         {
             // The project is opened if collapsed: what the user asked for is to see the project, not just its header.
-            node.IsExpanded = true;
-            RevealRequested?.Invoke(node.Key);
+            ExpandAncestors(chain);
+            chain[^1].IsExpanded = true;
+            RevealRequested?.Invoke(chain[^1].Key);
         }
     }
 
@@ -1200,6 +1281,11 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
                 _lastKnownWaitingSessionIds.Remove(node.Key);
             }
         }
+
+        foreach (var folder in EnumerateAll(Roots).Where(n => n.IsFolderRow))
+        {
+            folder.NotifyFolderStateChanged();
+        }
     }
 
     /// <summary>
@@ -1288,15 +1374,7 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
 
             Roots.Clear();
 
-            foreach (var root in tree.Roots)
-            {
-                Roots.Add(BuildRootNode(root));
-            }
-
-            if (tree.Unattributed is not null)
-            {
-                Roots.Add(BuildRootNode(tree.Unattributed));
-            }
+            AddFolderRows(tree);
 
             // P3-T1: every rebuild creates fresh node instances, so the focus flag has to be re-applied
             // to them from the selection service (panel C's, the single authority) - exactly like
@@ -1306,6 +1384,16 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
             var keysToExpand = MonitorTreeExpansion.ComputeKeysToExpand(tree, expandedKeys);
             keysToExpand.UnionWith(MonitorTreeExpansion.ComputeDefaultExpansionForNewKeys(tree, _everSeenKeys));
             ApplyExpansion(Roots, keysToExpand);
+
+            // A folder holding other folders starts open, or a first run would show one collapsed line; after
+            // that it is as the user left it.
+            foreach (var node in EnumerateAll(Roots).Where(n => n.Children.Any(c => c.IsFolderRow)).ToList())
+            {
+                if (_seenContainers.Add(node.Key) || expandedKeys.Contains(node.Key))
+                {
+                    node.IsExpanded = true;
+                }
+            }
 
             _everSeenKeys.UnionWith(MonitorTreeExpansion.CollectAllKeys(tree));
 
@@ -1357,6 +1445,7 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
             _pendingRevealKey = null;
             if (chain[^1].IsVisible)
             {
+                ExpandAncestors(chain);
                 revealKey = chain[^1].Key;
             }
         }
@@ -1379,15 +1468,6 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
             foreach (var session in root.Sessions)
             {
                 figures[session.SessionId] = (session.Columns, session.DurationMs, session.ConsumedTokens);
-                foreach (var agent in session.Agents)
-                {
-                    figures[agent.AgentId] = (agent.Columns, agent.DurationMs, agent.ConsumedTokens);
-                }
-            }
-
-            foreach (var agent in root.OrphanAgents)
-            {
-                figures[agent.AgentId] = (agent.Columns, agent.DurationMs, agent.ConsumedTokens);
             }
         }
 
@@ -1403,7 +1483,7 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
 
         foreach (var node in EnumerateAll(Roots))
         {
-            if (node.Kind is RootsPanelNodeKind.Session or RootsPanelNodeKind.Agent
+            if (node.Kind == RootsPanelNodeKind.Session
                 && figures.TryGetValue(node.Key, out var f))
             {
                 node.UpdateVolatileFigures(f.Columns, f.DurationMs, f.ConsumedTokens);
@@ -1426,13 +1506,6 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
             sb.Append(c.Id).Append('\u001f').Append(c.Name).Append('\u001f').Append(c.Type).Append('\u001f')
               .Append(c.Model).Append('\u001f').Append(c.Effort).Append('\u001f').Append(c.Context).Append('\u001f');
 
-        static void Agent(System.Text.StringBuilder sb, MonitorAgentNode a)
-        {
-            sb.Append('a').Append('\u001f').Append(a.AgentId).Append('\u001f').Append(a.Text).Append('\u001f').Append((int)a.State).Append('\u001f');
-            Columns(sb, a.Columns);
-            sb.Append('\u001e');
-        }
-
         static void Root(System.Text.StringBuilder sb, MonitorRootNode r)
         {
             sb.Append('r').Append('\u001f').Append(r.Path).Append('\u001f').Append(r.Text).Append('\u001f');
@@ -1445,15 +1518,6 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
                   .Append((int)s.Activity).Append('\u001f');
                 Columns(sb, s.Columns);
                 sb.Append('\u001e');
-                foreach (var a in s.Agents)
-                {
-                    Agent(sb, a);
-                }
-            }
-
-            foreach (var a in r.OrphanAgents)
-            {
-                Agent(sb, a);
             }
         }
 
@@ -1578,12 +1642,62 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
         }
     }
 
+    private readonly HashSet<string> _seenContainers = new(StringComparer.OrdinalIgnoreCase);
+
+    private void AddFolderRows(MonitorTree tree)
+    {
+        var roots = tree.Roots.ToList();
+        if (tree.Unattributed is not null)
+        {
+            roots.Add(tree.Unattributed);
+        }
+
+        var byPath = roots.ToLookup(r => r.Path, StringComparer.Ordinal);
+        var used = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        RootsPanelNodeViewModel Build(FolderTreeNode folder, bool nested)
+        {
+            RootsPanelNodeViewModel node;
+            if (folder.IsRoot)
+            {
+                int index = used.GetValueOrDefault(folder.Path);
+                used[folder.Path] = index + 1;
+                node = BuildRootNode(byPath[folder.Path].ElementAt(index));
+            }
+            else
+            {
+                var columns = new MonitorRowColumns(string.Empty, folder.Label, string.Empty, string.Empty, string.Empty, string.Empty);
+                node = new RootsPanelNodeViewModel(folder.Path, folder.Path, RootsPanelNodeKind.Folder, MonitorNodeState.Historical, columns, this);
+            }
+
+            node.NestedLabel = nested || !folder.IsRoot ? folder.Label : null;
+
+            // "(no sessions)" is only worth a line in a folder that would otherwise have nothing to open.
+            if (folder.Children.Count > 0 && node.Children is [{ Kind: RootsPanelNodeKind.Placeholder }])
+            {
+                node.Children.Clear();
+            }
+
+            foreach (var child in folder.Children)
+            {
+                node.Children.Add(Build(child, nested: true));
+            }
+
+            return node;
+        }
+
+        foreach (var folder in FolderTree.Arrange(roots.Select(r => r.Path)))
+        {
+            Roots.Add(Build(folder, nested: false));
+        }
+    }
+
     private RootsPanelNodeViewModel BuildRootNode(MonitorRootNode root)
     {
         var node = new RootsPanelNodeViewModel(root.Path, root.Text, RootsPanelNodeKind.Root, MonitorNodeState.Historical, root.Columns, this);
         node.IsFavorite = _favorites.Contains(root.Path);
 
-        if (root.Sessions.Length == 0 && root.OrphanAgents.Length == 0)
+        if (root.Sessions.Length == 0)
         {
             // Same single placeholder child MonitorForm.BuildRootTreeNode adds for an empty root -
             // deliberately keyless so it never participates in expansion/selection matching.
@@ -1596,11 +1710,6 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
             foreach (var session in root.Sessions)
             {
                 node.Children.Add(BuildSessionNode(session));
-            }
-
-            foreach (var agent in root.OrphanAgents)
-            {
-                node.Children.Add(BuildAgentNode(agent));
             }
         }
 
@@ -1617,17 +1726,8 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
             projectDir: session.ProjectDir, durationMs: session.DurationMs, consumedTokens: session.ConsumedTokens,
             waitingSinceUtc: session.WaitingSinceUtc, isWaiting: isWaiting, cwd: session.Cwd, activity: session.Activity);
 
-        foreach (var agent in session.Agents)
-        {
-            node.Children.Add(BuildAgentNode(agent));
-        }
-
         return node;
     }
-
-    private RootsPanelNodeViewModel BuildAgentNode(MonitorAgentNode agent) =>
-        new(agent.AgentId, agent.Text, RootsPanelNodeKind.Agent, agent.State, agent.Columns, this,
-            durationMs: agent.DurationMs, consumedTokens: agent.ConsumedTokens);
 
     public void Dispose()
     {

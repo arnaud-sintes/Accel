@@ -47,8 +47,8 @@ public class RootsPanelProjectTests
         vm.SelectRootContaining(@"C:\projects\b\src\File.cs");
 
         Assert.Equal(RootB, vm.SelectedKey);
-        Assert.True(vm.Roots.Single(r => r.Key == RootB).IsSelected);
-        Assert.False(vm.Roots.Single(r => r.Key == RootA).IsSelected);
+        Assert.True(vm.RootRow(RootB).IsSelected);
+        Assert.False(vm.RootRow(RootA).IsSelected);
     }
 
     [Fact]

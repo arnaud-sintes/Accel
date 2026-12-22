@@ -4,7 +4,7 @@
 
 ## What is Accel?
 
-Native Windows C# tool that monitors Claude Code local session activity. Running `accel` with no arguments does everything in one combined process: it auto-installs itself into Claude Code hooks (`%USERPROFILE%\.claude\settings.json`) so Claude Code events are forwarded to Accel by self-invoking `accel.exe notify` (no `curl.exe` involved), starts a local, non-HTTPS HTTP server (default port **40010**, overridable via `--port`) to receive them in-process, and opens a WPF monitor window showing the configured root folders → Claude Code sessions → running sub-agents, plus a file tree, `git status`, MCP-tool/Skill usage, a PTY terminal with tabs, an in-window file editor/diff viewer, and an agent graph — refreshing live as events arrive (no polling).
+Native Windows C# tool that monitors Claude Code local session activity. Running `accel` with no arguments does everything in one combined process: it auto-installs itself into Claude Code hooks (`%USERPROFILE%\.claude\settings.json`) so Claude Code events are forwarded to Accel by self-invoking `accel.exe notify` (no `curl.exe` involved), starts a local, non-HTTPS HTTP server (default port **40010**, overridable via `--port`) to receive them in-process, and opens a WPF monitor window showing the configured root folders → Claude Code sessions, plus a file tree, `git status`, MCP-tool/Skill usage, a PTY terminal with tabs, an in-window file editor/diff viewer, and an agent graph — refreshing live as events arrive (no polling).
 
 ## Building
 
@@ -92,7 +92,7 @@ No other user-facing verbs are recognized (there is no separate `run`/`install`/
 
    If no config file is found or it is malformed, Accel treats it as an empty config (no roots, no session overrides).
 
-7. **UI Window:** Running `accel` opens a WPF monitor window in the same process as the server, displaying the configured root folders, all Claude Code sessions under those folders (both active and historical), and for active sessions, the currently running sub-agents — see [UI Panels](#ui-panels) below for a tour of each panel. It refreshes on genuine push signals (a hook/statusline POST arriving, or a change detected on disk) rather than a polling timer, debounced by ~250ms so a burst of activity collapses into a single refresh.
+7. **UI Window:** Running `accel` opens a WPF monitor window in the same process as the server, displaying the configured root folders, all Claude Code sessions under those folders (both active and historical), and, in the agent graph, the focused session's running sub-agents — see [UI Panels](#ui-panels) below for a tour of each panel. It refreshes on genuine push signals (a hook/statusline POST arriving, or a change detected on disk) rather than a polling timer, debounced by ~250ms so a burst of activity collapses into a single refresh.
 
 8. **API Endpoints:** The server exposes two additional HTTP GET routes (used by the UI and queryable externally):
    - `GET /roots` — Returns the configured root folder paths as a JSON array.
@@ -113,7 +113,7 @@ The monitor window is split into five panels (`A`–`E`), each bound to its own 
 +------------------+---------------------------------------+------------------+
 ```
 
-- **Panel A — Roots / Sessions / Sub-agents** (`RootsPanelViewModel`, left column, top 3/4): a tree of the configured root folders (sorted alphabetically), every Claude Code session found under them (live or historical), and, for a live session, its currently running sub-agents. Right-clicking a row opens a context menu whose items are gated by the row's kind:
+- **Panel A — Roots / Sessions** (`RootsPanelViewModel`, left column, top 3/4): a tree of the configured root folders, grouped by parent folder (a folder that only groups others is shown in lighter text; a collapsed one shows a turning arc, a ring or an amber dotted ring when a session below it is working, idle or waiting for you) and every Claude Code session found under them (live or historical). Closed sessions, and folders with no open session, are faded. Sub-agents are shown by the agent graph only. Right-clicking a row opens a context menu whose items are gated by the row's kind:
   - **On a root folder:** *Create session…* (opens the "Create session" dialog with that folder pre-filled as the working directory), *Open terminal here…* (launches a plain `cmd.exe` PTY tab rooted at that folder — no dialog, since unlike a `claude` session there is nothing to configure), *Reveal in File Explorer*, *Add to favorites* / *Remove from favorites* (stored in `accel-folders.json`; the star button left of *Add root* lists favorite folders only), and *Stop monitoring this folder…* (dereferences the root from `accel-folders.json` — see [Root Folders Configuration](#how-it-works) above; it never deletes the folder or its contents).
   - **On a session:** *Rename…* (persisted as that session's `displayName` in the config's `sessions` override map, so it survives a restart), *Resume*, *Resume as fork…*, *Edit launch args…*, *Remove…* (only enabled for a session that's currently open in a tab).
 
@@ -185,4 +185,4 @@ accel doctor
 dotnet test Accel.sln
 ```
 
-Runs 1599 unit tests covering settings merge/diff, hook registration, state management, CLI parsing, session/folder tree enumeration, the file/git/MCP-Skills panels, git actions and merge-conflict handling, filesystem create/rename/move/delete planning, document search, file-edit buffers and encoding/line-ending round-trips, and per-model effort gating, plus model/effort discovery (reading Claude Code's model list, its cache and fallback).
+Runs 1622 unit tests covering settings merge/diff, hook registration, state management, CLI parsing, session/folder tree enumeration, the file/git/MCP-Skills panels, git actions and merge-conflict handling, filesystem create/rename/move/delete planning, document search, file-edit buffers and encoding/line-ending round-trips, and per-model effort gating, plus model/effort discovery (reading Claude Code's model list, its cache and fallback).

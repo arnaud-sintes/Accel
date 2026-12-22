@@ -77,9 +77,7 @@ public class RootsPanelViewModelTests
         Assert.Equal(RootsPanelNodeKind.Session, sessionNode.Kind);
         Assert.Equal(MonitorNodeState.Live, sessionNode.State);
 
-        var agentNode = Assert.Single(sessionNode.Children);
-        Assert.Equal("agent-1", agentNode.Key);
-        Assert.Equal(RootsPanelNodeKind.Agent, agentNode.Kind);
+        Assert.Empty(sessionNode.Children); // sub-agents are panel E's, not listed here
     }
 
     [Fact]
@@ -244,28 +242,6 @@ public class RootsPanelViewModelTests
     }
 
     [Fact]
-    public void NewlyAppearedLiveAgent_CascadesExpansionUpToItsAlreadySeenSession()
-    {
-        var (vm, feed, _) = Build();
-        feed.Publish(TelemetryFixtures.Tree(new[]
-        {
-            TelemetryFixtures.Root(RootPath, TelemetryFixtures.Session("s-live", isLive: true)),
-        }));
-        Node(vm, "s-live").IsExpanded = false;
-
-        feed.Publish(TelemetryFixtures.Tree(new[]
-        {
-            TelemetryFixtures.Root(
-                RootPath,
-                TelemetryFixtures.Session("s-live", isLive: true, agents: new[] { TelemetryFixtures.Agent("agent-new") })),
-        }));
-
-        // The cascade rule: a genuinely new live descendant re-opens its ancestors once, so the new
-        // sub-agent isn't hidden under a collapsed parent.
-        Assert.True(Node(vm, "s-live").IsExpanded);
-    }
-
-    [Fact]
     public void ExpandedKeyThatDisappears_IsSimplyDropped()
     {
         var (vm, feed, _) = Build();
@@ -401,20 +377,6 @@ public class RootsPanelViewModelTests
         Node(vm, "s-2").IsSelected = true;
 
         Assert.Equal(OtherRootPath, vm.SelectedRootPath);
-    }
-
-    [Fact]
-    public void SelectedRootPath_IsTheOwningRoot_WhenAnAgentRowIsSelected()
-    {
-        var (vm, feed, _) = Build();
-        feed.Publish(TelemetryFixtures.Tree(new[]
-        {
-            TelemetryFixtures.Root(RootPath, TelemetryFixtures.Session("s-live", isLive: true, agents: new[] { TelemetryFixtures.Agent("agent-1") })),
-        }));
-
-        Node(vm, "agent-1").IsSelected = true;
-
-        Assert.Equal(RootPath, vm.SelectedRootPath);
     }
 
     [Fact]
@@ -1172,24 +1134,6 @@ public class RootsPanelViewModelTests
         string tooltip = Node(vm, "s-1").TooltipText;
 
         Assert.Equal(baselineTooltip, tooltip);
-    }
-
-    [Fact]
-    public void AgentNode_AlsoResolvesModelBadgeAndEffortBars()
-    {
-        var (vm, feed, _) = Build();
-        feed.Publish(TelemetryFixtures.Tree(new[]
-        {
-            TelemetryFixtures.Root(
-                RootPath,
-                TelemetryFixtures.Session("s-live", isLive: true, agents: new[] { TelemetryFixtures.Agent("agent-1") })),
-        }));
-
-        var agentNode = Node(vm, "agent-1");
-        Assert.True(agentNode.ShowModelBadge);
-        Assert.Equal("S", agentNode.ModelBadge.Letter); // TelemetryFixtures.Agent defaults ModelId to "claude-sonnet-5"
-        Assert.True(agentNode.ShowEffortBars);
-        Assert.Equal(2, agentNode.EffortLevel); // TelemetryFixtures.Agent defaults EffortLevel to "medium"
     }
 
     // --- "Waiting for feedback" highlight / taskbar flash (Stop hook -> WaitingSinceUtc) ---

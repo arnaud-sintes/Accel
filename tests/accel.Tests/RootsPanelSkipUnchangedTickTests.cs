@@ -73,7 +73,6 @@ public class RootsPanelSkipUnchangedTickTests
         new object[] { "a new name", (Func<SessionTreeDto>)(() => TelemetryFixtures.Session("s-1", isLive: true, name: "renamed")) },
         new object[] { "the session ended", (Func<SessionTreeDto>)(() => TelemetryFixtures.Session("s-1", isLive: false)) },
         new object[] { "a Stop (waiting) timestamp", (Func<SessionTreeDto>)(() => TelemetryFixtures.Session("s-1", isLive: true, waitingSinceUtc: new DateTime(2026, 8, 14, 10, 1, 0, DateTimeKind.Utc))) },
-        new object[] { "a new sub-agent", (Func<SessionTreeDto>)(() => TelemetryFixtures.Session("s-1", isLive: true, agents: new[] { TelemetryFixtures.Agent("ag-1") })) },
         new object[] { "another working directory", (Func<SessionTreeDto>)(() => TelemetryFixtures.Session("s-1", isLive: true, cwd: @"C:\projects\elsewhere")) },
     };
 
@@ -104,7 +103,7 @@ public class RootsPanelSkipUnchangedTickTests
         }));
 
         Assert.Equal(new[] { "rebuilding", "rebuilt" }, events);
-        Assert.Equal(2, vm.Roots.Count);
+        Assert.Equal(2, vm.AllRows().Count(r => r.Kind == RootsPanelNodeKind.Root));
     }
 
     [Fact]

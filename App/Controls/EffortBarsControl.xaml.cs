@@ -23,11 +23,6 @@ public partial class EffortBarsControl : UserControl
     /// <summary>One bar per tier of the ladder Claude Code offers (low to max).</summary>
     private const int BarCount = 5;
 
-    private const double BarWidth = 2;
-    private const double BarGap = 1;
-    private const double ShortestBar = 4;
-    private const double HeightStep = 2;
-
     // Theme.xaml's TextPrimaryBrush, StrokeStrongBrush and SignalVioletBrush - then OnAccentBrush and
     // AccentPressedBrush for a badge sitting on the accent - frozen once (same convention as ActivityIndicator).
     private static readonly SolidColorBrush LitBrush = Freeze(Color.FromRgb(0xEF, 0xF2, 0xF8));
@@ -37,19 +32,61 @@ public partial class EffortBarsControl : UserControl
     private static readonly SolidColorBrush OnAccentDimBrush = Freeze(Color.FromRgb(0xC2, 0x86, 0x5F));
 
     private int _level;
+    private double _shortestBar;
+    private double _heightStep;
 
     public EffortBarsControl()
     {
         InitializeComponent();
+        _shortestBar = PixelGeometry(1).Shortest;
+        _heightStep = PixelGeometry(1).Step;
         for (int i = 0; i < BarCount; i++)
         {
-            var bar = new Rectangle { Width = BarWidth };
-            Canvas.SetLeft(bar, i * (BarWidth + BarGap));
+            var bar = new Rectangle();
             Canvas.SetBottom(bar, 0);
             Bars.Children.Add(bar);
         }
 
-        ApplyLevel(0);
+        // Edges go to whole pixels: with sizes that are themselves whole pixels, every bar and gap comes out
+        // the same, wherever the badge lands.
+        RenderOptions.SetEdgeMode(Bars, EdgeMode.Aliased);
+
+        ApplyGeometry(1);
+        Loaded += (_, _) => ApplyGeometry(VisualTreeHelper.GetDpi(this).DpiScaleX);
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        ApplyGeometry(newDpi.DpiScaleX);
+    }
+
+    /// <summary>
+    /// Bar sizes in whole device pixels for a display scale. Sizes fixed in WPF units would fall between pixels
+    /// at 125% or 150% and draw some bars and gaps wider than others.
+    /// </summary>
+    internal static (int Bar, int Gap, int Shortest, int Step) PixelGeometry(double scale)
+    {
+        static int Round(double value) => Math.Max(1, (int)Math.Round(value, MidpointRounding.AwayFromZero));
+        return (Round(2 * scale), Round(1.25 * scale), Round(4 * scale), Math.Max(1, (int)(2 * scale)));
+    }
+
+    private void ApplyGeometry(double scale)
+    {
+        var (width, gap, shortest, step) = PixelGeometry(scale);
+        Bars.Width = (BarCount * width + (BarCount - 1) * gap) / scale;
+        Bars.Height = (shortest + (BarCount - 1) * step) / scale;
+        _shortestBar = shortest / scale;
+        _heightStep = step / scale;
+
+        for (int i = 0; i < BarCount; i++)
+        {
+            var bar = (Rectangle)Bars.Children[i];
+            bar.Width = width / scale;
+            Canvas.SetLeft(bar, i * (width + gap) / scale);
+        }
+
+        ApplyLevel(_level);
     }
 
     public int Level
@@ -79,7 +116,7 @@ public partial class EffortBarsControl : UserControl
         for (int i = 0; i < BarCount; i++)
         {
             var bar = (Rectangle)Bars.Children[i];
-            bar.Height = beyondTheLadder ? Bars.Height : ShortestBar + i * HeightStep;
+            bar.Height = beyondTheLadder ? Bars.Height : _shortestBar + i * _heightStep;
             bar.Fill = onAccent
                 ? (beyondTheLadder || i < clamped ? OnAccentLitBrush : OnAccentDimBrush)
                 : beyondTheLadder ? UltraBrush : i < clamped ? LitBrush : DimBrush;

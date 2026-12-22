@@ -466,6 +466,15 @@ public partial class MainWindow : Window
         // handler was doing differently.
         Activated += (_, _) => ForceFullWindowRedraw();
         Deactivated += (_, _) => ForceFullWindowRedraw();
+
+        // Safety net for a title-bar press whose move loop never reported an end (see WM_NCLBUTTONDOWN).
+        Deactivated += (_, _) =>
+        {
+            if (_windowHandle != IntPtr.Zero)
+            {
+                ApplyResizeFrame();
+            }
+        };
     }
 
     private IntPtr _windowHandle;
@@ -578,6 +587,40 @@ public partial class MainWindow : Window
         }
 
         SuppressDwmWindowBorder(_windowHandle);
+
+        StateChanged += (_, _) => ApplyResizeFrame();
+        ApplyResizeFrame();
+    }
+
+    /// <summary>
+    /// Keeps <c>WS_THICKFRAME</c> off while maximized. Windows draws its classic grey sizing border over the
+    /// window's own pixels for that style, briefly, around focus changes, by a path the <see cref="WindowProc"/>
+    /// suppressions do not all cover; a maximized window cannot be resized by its edges, so without the style there
+    /// is nothing to draw. Put back as soon as the window is restored.
+    /// </summary>
+    private void ApplyResizeFrame()
+    {
+        if (WindowState != WindowState.Minimized)
+        {
+            SetResizeFrame(WindowState != WindowState.Maximized);
+        }
+    }
+
+    private void SetResizeFrame(bool on)
+    {
+        const int GWL_STYLE = -16;
+        const int WS_THICKFRAME = 0x00040000;
+
+        int style = NativeMethods.GetWindowLong(_windowHandle, GWL_STYLE);
+        int wanted = on ? style | WS_THICKFRAME : style & ~WS_THICKFRAME;
+        if (wanted == style)
+        {
+            return;
+        }
+
+        // SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+        NativeMethods.SetWindowLong(_windowHandle, GWL_STYLE, wanted);
+        NativeMethods.SetWindowPos(_windowHandle, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
     }
 
     /// <summary>
@@ -611,9 +654,20 @@ public partial class MainWindow : Window
         const int WM_NCPAINT = 0x0085;
         const int WM_NCUAHDRAWCAPTION = 0x00AE;
         const int WM_NCUAHDRAWFRAME = 0x00AF;
+        const int WM_NCLBUTTONDOWN = 0x00A1;
+        const int WM_EXITSIZEMOVE = 0x0232;
+        const int HTCAPTION = 2;
 
         switch (msg)
         {
+            // Dragging a maximized window down by its title bar restores it, which Windows only does for a
+            // resizable window: give the frame back for the drag, and settle it again when the drag or click ends.
+            case WM_NCLBUTTONDOWN when wParam == HTCAPTION:
+                SetResizeFrame(true);
+                break;
+            case WM_EXITSIZEMOVE:
+                ApplyResizeFrame();
+                break;
             case WM_GETMINMAXINFO:
                 handled = ConstrainMaximizedSizeToWorkArea(hwnd, lParam);
                 return IntPtr.Zero;
@@ -825,6 +879,16 @@ public partial class MainWindow : Window
 
     private static class NativeMethods
     {
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+        public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+        public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+
         [StructLayout(LayoutKind.Sequential)]
         public struct POINT
         {
@@ -1565,6 +1629,14 @@ public partial class MainWindow : Window
 
             _suppressRootsBringIntoView = false;
         }));
+    }
+
+    private void RootsTreeViewItem_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if ((sender as TreeViewItem)?.DataContext is RootsPanelNodeViewModel { Kind: RootsPanelNodeKind.Folder })
+        {
+            e.Handled = true;
+        }
     }
 
     private void RootsTreeViewItem_RequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)

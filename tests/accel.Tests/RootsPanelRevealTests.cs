@@ -40,7 +40,7 @@ public class RootsPanelRevealTests
         var (vm, feed, writer, reveals) = Build();
         Publish(feed, "s-1", "s-2");
         writer.SetFocused("s-2");
-        Assert.True(vm.Roots.SelectMany(r => r.Children).Single(n => n.Key == "s-2").IsSelected);
+        Assert.True(vm.AllRows().Single(n => n.Key == "s-2").IsSelected);
 
         // Selecting it again changes nothing (so no property change would ever scroll it) - the request is explicit.
         vm.RevealSession("s-2");
@@ -54,7 +54,7 @@ public class RootsPanelRevealTests
     {
         var (vm, feed, _, reveals) = Build();
         Publish(feed, "s-1");
-        var root = vm.Roots.Single(r => r.Key == RootA);
+        var root = vm.RootRow(RootA);
         root.IsExpanded = false;
         bool wasOpenWhenRaised = false;
         vm.RevealRequested += _ => wasOpenWhenRaised = root.IsExpanded;
@@ -71,7 +71,7 @@ public class RootsPanelRevealTests
     {
         var (vm, feed, _, reveals) = Build();
         Publish(feed, "s-1");
-        var root = vm.Roots.Single(r => r.Key == RootB);
+        var root = vm.RootRow(RootB);
         root.IsExpanded = false;
 
         vm.RevealRoot(@"C:\projects\b\src\x.cs");
@@ -86,7 +86,7 @@ public class RootsPanelRevealTests
         var (vm, feed, _, _) = Build();
         Publish(feed, "s-1");
         vm.SearchText = "no-such-text-anywhere";
-        var root = vm.Roots.Single(r => r.Key == RootA);
+        var root = vm.RootRow(RootA);
         root.IsExpanded = false;
 
         vm.RevealSession("s-1");
@@ -129,7 +129,7 @@ public class RootsPanelRevealTests
         var (vm, feed, _, reveals) = Build();
         Publish(feed, "s-1", "s-2");
         vm.SearchText = "no-such-text-anywhere";
-        Assert.All(vm.Roots.SelectMany(r => r.Children), n => Assert.False(n.IsVisible));
+        Assert.All(vm.AllRows(), n => Assert.False(n.IsVisible));
 
         vm.RevealSession("s-1");
         vm.RevealRoot(@"C:\projects\a\src\x.cs");
@@ -175,8 +175,8 @@ public class RootsPanelRevealTests
         var chain = vm.FindChain("s-1");
 
         Assert.NotNull(chain);
-        Assert.Equal(new[] { RootA, "s-1" }, chain!.Select(n => n.Key));
-        Assert.Equal(new[] { RootB }, vm.FindChain(RootB)!.Select(n => n.Key));
+        Assert.Equal(new[] { @"C:\projects", RootA, "s-1" }, chain!.Select(n => n.Key));
+        Assert.Equal(new[] { @"C:\projects", RootB }, vm.FindChain(RootB)!.Select(n => n.Key));
         Assert.Null(vm.FindChain("nope"));
         Assert.Null(vm.FindChain(null));
     }

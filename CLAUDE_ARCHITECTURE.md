@@ -410,11 +410,14 @@ and guarantees they don't outlive the app even across crashes.
   and `terminal.js`'s custom key handler, which swallows the combination (xterm would send a plain Tab to the
   child) and posts `{source: "terminal-key", action: "next-tab" | "previous-tab"}` -> `TerminalView.TabCycleRequested`.
   The markdown preview is a second WebView2 with no such bridge, so the shortcut does not work while it has focus.
-- **`RootsPanelViewModel.cs`** (panel A) — owns the folder/session/agent tree, fed exclusively by
+- **`RootsPanelViewModel.cs`** (panel A) — owns the folder/session tree (no sub-agent rows: panel E shows those), fed exclusively by
   `ITelemetryFeed` (never touches `SessionState.Changed`, a `FileSystemWatcher`, or HTTP directly).
   Rebuild-and-diff: captures expanded keys/selection before clearing, re-expands via
   `Cli.MonitorTreeExpansion`. Read-only consumer of `ISessionSelectionService` (sets `IsFocused`, never
   writes selection).
+  **Folder tree**: the roots are arranged by parent folder for display only (`FolderTree.Arrange`; the
+  config stays a flat list), so `Roots` holds the top-level rows and a root or `Folder` row can sit at any
+  depth. Walk the tree (`RootRows`, `FindChain`) rather than `Roots` alone.
   **Reveal** (selecting a tab scrolls panel A): selecting a `TreeViewItem` never scrolls it (WPF only scrolls
   an item that takes keyboard focus; a tab click leaves focus in the tab strip), so `TabsViewModel.TabActivated`
   → `MainWindow.RevealTabInPanelA` → `RootsPanelViewModel.RevealSession/RevealRoot` raises `RevealRequested`
@@ -445,12 +448,12 @@ and guarantees they don't outlive the app even across crashes.
   `SessionActivityResolver` combines that with live sub-agents (any live agent -> working) and the Stop hook
   timestamp (a Stop newer than the last transcript write overrides an open turn); a session that is not running
   has none. It travels as `SessionTreeDto.Activity` ("working"/"idle"/null) -> `MonitorSessionNode.Activity`
-  -> `RootsPanelNodeViewModel.Activity` (a live agent row is working by definition), is part of
+  -> `RootsPanelNodeViewModel.Activity`, is part of
   `ContentSignature` (a change rebuilds the rows) and is mirrored onto panel C's session tabs by
   `MainWindow.ApplyTabActivity` (`TabViewModel.Activity`/`ShownActivity`, on every `TreeRebuilt` and tab-set
   change). Drawn by `App/Controls/ActivityIndicator`: a turning accent arc = working, a still hollow ring =
-  idle, collapsed = nothing to show; the turning runs only while the element is visible and loaded, and not at
-  all when Windows animations are off; the state is also in the tooltip and the automation name. Known limit:
+  idle (panel A only), collapsed = nothing to show; the turning runs only while the element is visible and
+  loaded, even with Windows animations off; the state is also in the tooltip and the automation name. Known limit:
   a pending permission prompt looks like a tool call still running (working), since only a Notification hook
   would tell them apart.
 - **`ITelemetryFeed`** — production stack: `EventServerTelemetrySource` wraps the in-process `EventServer`

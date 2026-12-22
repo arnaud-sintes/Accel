@@ -248,6 +248,10 @@
                     <Setter Property="FontWeight" Value="Bold" />
                     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                 </DataTrigger>
+                <!-- Closed sessions and folders with nothing open fade, so what is open stands out. -->
+                <DataTrigger Binding="{Binding IsDimmed}" Value="True">
+                    <Setter Property="Foreground" Value="#FF7F8BA6" />
+                </DataTrigger>
                 <Trigger Property="controls:AccentSurface.IsOn" Value="True">
                     <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
                 </Trigger>
@@ -476,6 +480,8 @@
                                     swallows that request for the duration of a rebuild.
                                 -->
                                 <EventSetter Event="RequestBringIntoView" Handler="RootsTreeViewItem_RequestBringIntoView" />
+                                <!-- A grouping folder has no actions: without this it would open an empty menu. -->
+                                <EventSetter Event="ContextMenuOpening" Handler="RootsTreeViewItem_ContextMenuOpening" />
                                 <!--
                                     Stretch (not the TreeViewItem default of Left) so each row's
                                     Grid below actually fills the available tree width instead of
@@ -808,35 +814,40 @@
                         <TreeView.ItemTemplate>
                             <HierarchicalDataTemplate ItemsSource="{Binding Children}">
                                 <!--
-                                    Grid, not a StackPanel: a StackPanel always sizes itself (and
-                                    every child) to content, so the old fixed MaxWidth="160" on the
-                                    name TextBlock below was the only thing that ever ellipsized it
-                                    - it neither grew to use extra space when panel A was widened
-                                    nor shrank correctly when narrowed. The Name column here is the
-                                    Grid's one Star-width column, so it actually tracks panel A's
-                                    real width (set by the GridSplitter) in both directions.
+                                    State and name on the left, the row's details against the panel's right
+                                    edge: model, version and effort for a session; the collapsed folder's
+                                    state and the favorite star for a folder. The name takes what is left and
+                                    is cut with an ellipsis.
                                 -->
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <!--
-                                        Working / idle: a turning accent ring while the session's main agent or a
-                                        sub-agent is busy, a still hollow ring while it waits for the next prompt
-                                        (see ActivityIndicator). Collapsed, and takes no room, for every row with
-                                        nothing to show (roots, sleeping sessions, placeholders).
-                                    -->
-                                    <controls:ActivityIndicator Grid.Column="0" State="{Binding Activity, Mode=OneWay}" Margin="0,0,7,0" />
 
-                                    <!--
-                                        Model badge: letter-in-chip (O/S/H/F/?), coloured by model
-                                        family - see ModelBadgeTable. Hidden for root/placeholder
-                                        rows (ShowModelBadge=false), which have no model.
-                                    -->
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,6,0"
+                                    <!-- Session state: nothing when closed, a ring when idle, a turning arc when
+                                         working. The slot stays, so names line up. -->
+                                    <Grid Grid.Column="0" Width="12" Margin="0,0,8,0">
+                                        <Grid.Style>
+                                            <Style TargetType="Grid">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="Session">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Grid.Style>
+                                        <controls:ActivityIndicator State="{Binding Activity, Mode=OneWay}" />
+                                    </Grid>
+
+                                    <TextBlock Grid.Column="1" Text="{Binding DisplayText, Mode=OneWay}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               Style="{StaticResource TreeRowNameTextStyle}" />
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                                        <StackPanel Orientation="Horizontal"
                                                 Visibility="{Binding ShowModelBadge, Converter={StaticResource BoolToVis}}">
                                         <Border Width="18" Height="18" CornerRadius="4">
                                             <Border.Style>
@@ -864,43 +875,47 @@
                                             </TextBlock>
                                         </Border>
                                         <!-- A minimum width, so effort bars and names line up from row to row. -->
-                                        <TextBlock Text="{Binding ModelVersion}" MinWidth="18" Margin="4,0,0,0" VerticalAlignment="Center"
+                                        <TextBlock Text="{Binding ModelVersion}" Width="22" Margin="4,0,0,0" VerticalAlignment="Center"
                                                    Style="{StaticResource SecondaryTextStyle}" />
                                     </StackPanel>
+                                        <!-- A fixed slot, also for a model without effort, to keep the columns. -->
+                                        <Grid Width="20" Margin="6,0,0,0">
+                                            <Grid.Style>
+                                                <Style TargetType="Grid">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Session">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Grid.Style>
+                                            <controls:EffortBarsControl Level="{Binding EffortLevel}" VerticalAlignment="Center"
+                                                                        HorizontalAlignment="Left"
+                                                                        Visibility="{Binding ShowEffortBars, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
 
-                                    <!--
-                                        Effort bars: 1-4 stacked signal bars next to the model
-                                        badge - see EffortBarLevel/EffortBarsControl.
-                                    -->
-                                    <controls:EffortBarsControl Grid.Column="2" Level="{Binding EffortLevel}" Margin="0,0,10,0"
-                                                                 VerticalAlignment="Center"
-                                                                 Visibility="{Binding ShowEffortBars, Converter={StaticResource BoolToVis}}" />
-
-                                    <!--
-                                        Name column: the Grid's Star-width column, so it actually
-                                        grows/shrinks with panel A's real width - ellipsis-truncated
-                                        (requirement 4) rather than wrapping/clipping raw, so long
-                                        session names don't blow out the row height. DisplayText is
-                                        the plain name only (no id/model/effort baked in for
-                                        root/session rows - see RootsPanelNodeViewModel.DisplayText);
-                                        that per-session detail now lives in the row's ToolTip
-                                        (TooltipText, set on the TreeViewItem itself above). A root
-                                        row's own "(N sessions, M running)" summary is different: it
-                                        describes this row's children, not a single session's detail,
-                                        so it stays visible as a second, deliberately un-emphasized
-                                        Run right after the bold path (RootSummarySuffix is empty for
-                                        every non-root row).
-                                    -->
-                                    <TextBlock Grid.Column="3" TextTrimming="CharacterEllipsis"
-                                               Style="{StaticResource TreeRowNameTextStyle}">
-                                        <!-- Favorite marker: an inline element, so it takes no room on other rows. -->
-                                        <InlineUIContainer BaselineAlignment="Center">
-                                            <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,5,0"
+                                        <Grid Width="14" Margin="6,0,0,0">
+                                            <Grid.Style>
+                                                <Style TargetType="Grid">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Root">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Folder">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Grid.Style>
+                                            <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="11"
                                                        ToolTip="Favorite folder"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
                                                        Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                                        <Setter Property="Foreground" Value="#FF5B87B8" />
                                                         <Style.Triggers>
                                                             <Trigger Property="controls:AccentSurface.IsOn" Value="True">
                                                                 <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
@@ -909,21 +924,26 @@
                                                     </Style>
                                                 </TextBlock.Style>
                                             </TextBlock>
-                                        </InlineUIContainer>
-                                        <Run Text="{Binding DisplayText, Mode=OneWay}" />
-                                        <Run Text="{Binding RootSummarySuffix, Mode=OneWay}" FontWeight="Normal">
-                                            <Run.Style>
-                                                <Style TargetType="Run">
-                                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                        </Grid>
+                                        <!-- A fixed slot at the far right, so the stars before it stay in one column. -->
+                                        <Grid Width="14" Margin="4,0,0,0">
+                                            <Grid.Style>
+                                                <Style TargetType="Grid">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
                                                     <Style.Triggers>
-                                                        <Trigger Property="controls:AccentSurface.IsOn" Value="True">
-                                                            <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
-                                                        </Trigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Root">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Folder">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
-                                            </Run.Style>
-                                        </Run>
-                                    </TextBlock>
+                                            </Grid.Style>
+                                            <controls:ActivityIndicator State="{Binding FolderActivity, Mode=OneWay}"
+                                                                        Attention="{Binding FolderNeedsYou, Mode=OneWay}" />
+                                        </Grid>
+                                    </StackPanel>
                                 </Grid>
                             </HierarchicalDataTemplate>
                         </TreeView.ItemTemplate>
@@ -1104,62 +1124,77 @@
                                                 later only needs a new switch arm, not new XAML.
                                             -->
                                             <!--
-                                                Working / idle for a session tab, mirroring panel A's row (see
-                                                ActivityIndicator). Collapsed, taking no room, for every other kind
-                                                of tab and for an ended session.
+                                                The kind's glyph and, while a session tab is working, the turning
+                                                arc in its place (see ActivityIndicator). One fixed-width slot for
+                                                both, so a tab never changes width with the session's state and
+                                                the tabs beside it never move.
                                             -->
-                                            <controls:ActivityIndicator State="{Binding ShownActivity, Mode=OneWay}" Margin="0,0,6,0" />
-                                            <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11"
-                                                       Margin="0,0,6,0" VerticalAlignment="Center"
-                                                       Visibility="{Binding IconGlyph, Converter={StaticResource StringToVis}}">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{Binding IconColorHex, Converter={StaticResource HexToBrush}}" />
-                                                        <Style.Triggers>
-                                                            <Trigger Property="controls:AccentSurface.IsOn" Value="True">
-                                                                <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
-                                                            </Trigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                            <TextBlock Text="{Binding Title}" MaxWidth="180"
-                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
-                                                        <Style.Triggers>
-                                                            <!-- Ended tabs stay in the strip (never vanish silently) but read as inactive. -->
-                                                            <DataTrigger Binding="{Binding HasEnded}" Value="True">
-                                                                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
-                                                                <Setter Property="FontStyle" Value="Italic" />
-                                                            </DataTrigger>
-                                                            <!-- A file/git-change/shell tab's own "different look" - the
-                                                                 leading glyph above already carries the same distinction
-                                                                 as text/AutomationDescription. -->
-                                                            <DataTrigger Binding="{Binding IsFileTab}" Value="True">
-                                                                <Setter Property="Foreground" Value="{StaticResource TealBrush}" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsGitChangeTab}" Value="True">
-                                                                <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsShellTab}" Value="True">
-                                                                <Setter Property="Foreground" Value="{StaticResource WarningTextBrush}" />
-                                                            </DataTrigger>
-                                                            <!-- T7: unsaved edits read as bold, paired with the ●
-                                                                 marker beside the title - weight+glyph, never
-                                                                 colour-only. -->
-                                                            <DataTrigger Binding="{Binding IsDirty}" Value="True">
-                                                                <Setter Property="FontWeight" Value="Bold" />
-                                                                <Setter Property="ToolTip" Value="Unsaved changes" />
-                                                            </DataTrigger>
-                                                            <Trigger Property="controls:AccentSurface.IsOn" Value="True">
-                                                                <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
-                                                            </Trigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
+                                            <Grid Width="12" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{Binding IconColorHex, Converter={StaticResource HexToBrush}}" />
+                                                            <Style.Triggers>
+                                                                <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                                                </Trigger>
+                                                                <DataTrigger Binding="{Binding ShownActivity}" Value="Working">
+                                                                        <Setter Property="Visibility" Value="Hidden" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <controls:ActivityIndicator State="{Binding ShownActivity, Mode=OneWay}"
+                                                                            HorizontalAlignment="Center" />
+                                            </Grid>
+                                            <!--
+                                                The hidden bold copy sizes the cell: selecting a tab (semi-bold)
+                                                or editing its file (bold) must not push the other tabs along.
+                                            -->
+                                            <Grid VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" MaxWidth="180" FontWeight="Bold"
+                                                           FontSize="{StaticResource FontSizeBody}"
+                                                           TextTrimming="CharacterEllipsis" Visibility="Hidden" />
+                                                <TextBlock Text="{Binding Title}" MaxWidth="180"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+                                                            <Style.Triggers>
+                                                                <!-- Ended tabs stay in the strip (never vanish silently) but read as inactive. -->
+                                                                <DataTrigger Binding="{Binding HasEnded}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                                                    <Setter Property="FontStyle" Value="Italic" />
+                                                                </DataTrigger>
+                                                                <!-- A file/git-change/shell tab's own "different look" - the
+                                                                     leading glyph above already carries the same distinction
+                                                                     as text/AutomationDescription. -->
+                                                                <DataTrigger Binding="{Binding IsFileTab}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource TealBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsGitChangeTab}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsShellTab}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource WarningTextBrush}" />
+                                                                </DataTrigger>
+                                                                <!-- T7: unsaved edits read as bold, paired with the ●
+                                                                     marker beside the title - weight+glyph, never
+                                                                     colour-only. -->
+                                                                <DataTrigger Binding="{Binding IsDirty}" Value="True">
+                                                                    <Setter Property="FontWeight" Value="Bold" />
+                                                                    <Setter Property="ToolTip" Value="Unsaved changes" />
+                                                                </DataTrigger>
+                                                                <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Grid>
                                             <!--
                                                 Dirty marker (T7): a literal ● plus a bold title so the
                                                 unsaved-edits state is glyph+weight, never colour-only.
@@ -1174,7 +1209,8 @@
                                                        ToolTip="Unsaved changes"
                                                        Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
                                             <TextBlock Text="{Binding StatusSuffix}" Margin="8,0,0,0"
-                                                       FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center">
+                                                       FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center"
+                                                       FontWeight="Normal">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
                                                         <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
@@ -1766,17 +1802,14 @@
                             </TreeView.ItemContainerStyle>
                             <TreeView.ItemTemplate>
                                 <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <!-- Fixed-width icon slot so every row's name starts at the same
-                                             x-offset, whether or not this entry has an extension icon
-                                             (IconLabel empty) - the border itself always occupies the
-                                             slot; only its fill/label are conditional. -->
-                                        <Border VerticalAlignment="Center" CornerRadius="4" Padding="2,0" Width="26"
-                                                Margin="0,0,4,0"
-                                                Background="{Binding IconColorHex, Converter={StaticResource HexToBrush}}">
+                                    <DockPanel>
+                                        <!-- The file type, against the panel's right edge. -->
+                                        <Border DockPanel.Dock="Right" VerticalAlignment="Center" CornerRadius="4" Padding="2,0" Width="26"
+                                                Margin="6,0,0,0"
+                                                Background="{Binding IconColorHex, Converter={StaticResource HexToBrush}}"
+                                                Visibility="{Binding IconLabel, Converter={StaticResource StringToVis}}">
                                             <TextBlock Text="{Binding IconLabel}" FontSize="10" FontWeight="Bold"
-                                                       Foreground="{StaticResource OnAccentBrush}" HorizontalAlignment="Center"
-                                                       Visibility="{Binding IconLabel, Converter={StaticResource StringToVis}}" />
+                                                       Foreground="{StaticResource OnAccentBrush}" HorizontalAlignment="Center" />
                                         </Border>
                                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
                                             <TextBlock.Style>
@@ -1803,7 +1836,7 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                    </StackPanel>
+                                    </DockPanel>
                                 </HierarchicalDataTemplate>
                             </TreeView.ItemTemplate>
                         </TreeView>

@@ -39,7 +39,7 @@ public class RootsPanelFavoritesTests : IDisposable
             TelemetryFixtures.Root(RootB),
         }));
 
-    private static RootsPanelNodeViewModel Root(RootsPanelViewModel vm, string path) => vm.Roots.Single(r => r.Key == path);
+    private static RootsPanelNodeViewModel Root(RootsPanelViewModel vm, string path) => vm.RootRow(path);
 
     [Fact]
     public void ToggleFavorite_PersistsAndSurvivesARestart()
