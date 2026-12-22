@@ -40,7 +40,7 @@ public class EffortBarLevelTests
     /// The invariant that actually matters, replacing the old "MaxBars is 5" assertion: the badge
     /// geometry divides by <see cref="EffortBarLevel.MaxBars"/>, so a tier added to
     /// <see cref="EffortBarLevel.Levels"/> without <c>MaxBars</c> following would render the top tier
-    /// as a partial moon forever. Pinning the relationship rather than the number is what lets the
+    /// as a wrong effort badge. Pinning the relationship rather than the number is what lets the
     /// vocabulary grow - which it did, when "ultracode" turned out to exist.
     /// </summary>
     [Fact]

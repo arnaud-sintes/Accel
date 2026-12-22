@@ -12,13 +12,13 @@ using Xunit;
 public class AgentGraphLayoutTests
 {
     /// <summary>
-    /// <see cref="AgentGraphLayoutOptions"/>' documented defaults (176/52/56/10/12), built via the
+    /// <see cref="AgentGraphLayoutOptions"/>' documented defaults (200/52/56/10/12), built via the
     /// primary constructor with explicit named values - deliberately NOT <c>new AgentGraphLayoutOptions()</c>,
     /// which (being a struct) always invokes the compiler-synthesized, field-zeroing parameterless
     /// constructor rather than the primary constructor's default parameter values.
     /// </summary>
     private static AgentGraphLayoutOptions DocumentedDefaults() => new(
-        CardWidth: 176.0, CardHeight: 52.0, ColumnGap: 56.0, RowGap: 10.0, Padding: 12.0);
+        CardWidth: 200.0, CardHeight: 52.0, ColumnGap: 56.0, RowGap: 10.0, Padding: 12.0);
 
 
     [Fact]
@@ -29,7 +29,7 @@ public class AgentGraphLayoutTests
         Assert.Equal(0, result.ColumnCount);
         Assert.Empty(result.Children);
         Assert.Empty(result.Edges);
-        Assert.Equal(12 + 176 + 12, result.ContentWidth);
+        Assert.Equal(12 + 200 + 12, result.ContentWidth);
     }
 
     [Fact]

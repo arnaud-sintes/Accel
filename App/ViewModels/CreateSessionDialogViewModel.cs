@@ -121,12 +121,12 @@ public sealed partial class CreateSessionDialogViewModel : ObservableObject
     public ModelCatalog Catalog => _catalog;
 
     /// <summary>Model-family vocabulary: the <c>--model</c> value of every catalog entry.</summary>
-    public IReadOnlyList<string> ModelFamilies => _catalog.Entries.Select(entry => entry.CliValue).ToArray();
+    public IReadOnlyList<string> ModelFamilies => ModelOptions.Select(entry => entry.CliValue).ToArray();
 
     /// <summary>What the dialog's model picker displays - the catalog's entries, each carrying the
     /// <c>--model</c> value, the version-specific label, and (when discovered) the description the
     /// CLI's own picker shows.</summary>
-    public IReadOnlyList<ModelCatalogEntry> ModelOptions => _catalog.Entries;
+    public IReadOnlyList<ModelCatalogEntry> ModelOptions => _catalog.EntriesInDisplayOrder();
 
     /// <summary>
     /// Provenance for the model picker's tooltip - whether this lineup was read from Claude Code or
@@ -140,11 +140,11 @@ public sealed partial class CreateSessionDialogViewModel : ObservableObject
     private readonly string? _catalogFailureNote;
 
     /// <summary>
-    /// The effort ladder for the <i>currently selected</i> model, ascending - not one shared
+    /// The effort ladder for the <i>currently selected</i> model, highest first - not one shared
     /// vocabulary. Empty when the selected model has no effort control at all (Haiku), which is what
     /// <see cref="EffortSupported"/> reports.
     /// </summary>
-    public IReadOnlyList<string> EffortLevels => _catalog.EffortTiersFor(SelectedModelFamily);
+    public IReadOnlyList<string> EffortLevels => _catalog.EffortTiersFor(SelectedModelFamily).Reverse().ToArray();
 
     /// <summary>Whether <see cref="SelectedModelFamily"/> recognizes an effort level at all. The view
     /// binds this to the Effort field's enabled state, and <see cref="BuildArguments"/> uses it to
@@ -159,7 +159,7 @@ public sealed partial class CreateSessionDialogViewModel : ObservableObject
         OnPropertyChanged(nameof(EffortLevels));
         OnPropertyChanged(nameof(EffortSupported));
 
-        var tiers = EffortLevels;
+        var tiers = _catalog.EffortTiersFor(value); // ascending, so the middle fallback stays the same tier
         if (tiers.Count > 0 && !tiers.Contains(SelectedEffortLevel, StringComparer.OrdinalIgnoreCase))
         {
             SelectedEffortLevel = _catalog.Find(value)?.DefaultEffortTier ?? tiers[tiers.Count / 2];

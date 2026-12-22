@@ -40,6 +40,29 @@ public sealed class ModelCatalogTests : IDisposable
     }
 
     [Fact]
+    public void DisplayOrder_IsByFamilyQuality_ThenNewestVersionFirst()
+    {
+        var listed = new[]
+        {
+            "Opus 5.6", "Opus 5.5", "Sonnet 5.6", "Sonnet 5.5", "Sonnet 5", "Fable 5.2", "Fable 5.1",
+            "Haiku 5.5", "Haiku 4.5", "Opus 4.8",
+        };
+        var catalog = new ModelCatalog(
+            listed.Select(name => new ModelCatalogEntry(
+                "claude-" + name.ToLowerInvariant().Replace(' ', '-').Replace('.', '-'), name, null, Array.Empty<string>()))
+                .ToArray(),
+            ModelCatalogSource.Discovered);
+
+        Assert.Equal(
+            new[]
+            {
+                "Fable 5.2", "Fable 5.1", "Opus 5.6", "Opus 5.5", "Opus 4.8", "Sonnet 5.6", "Sonnet 5.5", "Sonnet 5",
+                "Haiku 5.5", "Haiku 4.5",
+            },
+            catalog.EntriesInDisplayOrder().Select(e => e.DisplayName));
+    }
+
+    [Fact]
     public void Cache_RoundTripsEverything()
     {
         var saved = new ModelCatalog(

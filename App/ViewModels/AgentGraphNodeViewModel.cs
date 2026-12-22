@@ -46,6 +46,7 @@ public sealed partial class AgentGraphNodeViewModel : ObservableObject
         _isFocused = isFocused;
 
         ModelBadge = ModelBadgeTable.Resolve(Columns.Model);
+        ModelVersion = ModelVersionLabel.From(Columns.Model);
         EffortLevel = EffortBarLevel.Resolve(Columns.Effort);
         ShowEffortBars = ModelEffortTable.SupportsEffort(ModelBadge, Columns.Effort);
         DisplayName = ResolveDisplayName();
@@ -101,6 +102,9 @@ public sealed partial class AgentGraphNodeViewModel : ObservableObject
     public ModelBadge ModelBadge { get; }
 
     public int EffortLevel { get; }
+
+    /// <summary>"5.6", shown right of the model badge; empty when the model names no version.</summary>
+    public string ModelVersion { get; }
 
     /// <summary>Whether the effort-ring badge should render for this card at all - false for a
     /// Haiku card (a model family with no effort concept, per <see cref="ModelEffortTable"/>).</summary>

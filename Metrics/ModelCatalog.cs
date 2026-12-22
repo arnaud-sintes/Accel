@@ -85,6 +85,34 @@ public sealed record ModelCatalog(
             .ToArray(),
         ModelCatalogSource.BuiltIn);
 
+    /// <summary>Families from the most to the least capable.</summary>
+    private static readonly string[] FamiliesByQuality = { "fable", "opus", "sonnet", "haiku" };
+
+    /// <summary>
+    /// The entries as the model picker shows them: by family (<see cref="FamiliesByQuality"/>), then from the
+    /// newest version to the oldest. A family not listed there comes last, and entries that tie keep the order
+    /// Claude Code gave them.
+    /// </summary>
+    public IReadOnlyList<ModelCatalogEntry> EntriesInDisplayOrder() =>
+        Entries.OrderBy(FamilyRank).ThenByDescending(VersionOf).ToArray();
+
+    private static int FamilyRank(ModelCatalogEntry entry)
+    {
+        var rank = Array.FindIndex(
+            FamiliesByQuality, family => entry.CliValue.Contains(family, StringComparison.OrdinalIgnoreCase));
+        return rank < 0 ? FamiliesByQuality.Length : rank;
+    }
+
+    /// <summary>The version in the display name ("Opus 4.8" is 4.8, "Sonnet 5" is 5.0). A name without one
+    /// stands for the latest, so it sorts first in its family.</summary>
+    private static Version VersionOf(ModelCatalogEntry entry)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(entry.DisplayName, @"(\d+)(?:\.(\d+))?");
+        return match.Success && int.TryParse(match.Groups[1].Value, out var major)
+            ? new Version(major, int.TryParse(match.Groups[2].Value, out var minor) ? minor : 0)
+            : new Version(int.MaxValue, 0);
+    }
+
     /// <summary>True when this catalog came from Claude Code rather than from <see cref="BuiltIn"/>.</summary>
     public bool IsDiscovered => Source == ModelCatalogSource.Discovered;
 

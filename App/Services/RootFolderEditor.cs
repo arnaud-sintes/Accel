@@ -81,7 +81,31 @@ public static class RootFolderEditor
 
         // Deliberately no Directory.Delete/File.Delete anywhere in this method - dereferencing
         // the config entry is the entire operation.
-        RootFoldersConfig.Save(configPath, newRoots, current.Sessions, keepSessionIds);
+        // A folder that is no longer monitored is no longer a favorite either.
+        string[] newFavorites = current.Favorites
+            .Where(f => !string.Equals(f, folderPath, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        RootFoldersConfig.Save(configPath, newRoots, current.Sessions, keepSessionIds, newFavorites);
+    }
+
+    /// <summary>Marks or unmarks <paramref name="folderPath"/> as a favorite root.</summary>
+    public static void SetFavorite(string configPath, string folderPath, bool favorite)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(configPath);
+        ArgumentException.ThrowIfNullOrEmpty(folderPath);
+
+        var current = RootFoldersConfig.LoadFull(new[] { configPath });
+
+        var newFavorites = current.Favorites
+            .Where(f => !string.Equals(f, folderPath, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (favorite)
+        {
+            newFavorites.Add(folderPath);
+        }
+
+        var keepSessionIds = new HashSet<string>(current.Sessions.Keys, StringComparer.Ordinal);
+        RootFoldersConfig.Save(configPath, current.Roots, current.Sessions, keepSessionIds, newFavorites);
     }
 
     /// <summary>

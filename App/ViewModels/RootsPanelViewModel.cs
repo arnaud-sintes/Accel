@@ -86,6 +86,7 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
             ? ModelBadgeTable.Resolve(Columns.Model)
             : ModelBadge.Unmatched;
         ShowModelBadge = Kind == RootsPanelNodeKind.Session || Kind == RootsPanelNodeKind.Agent;
+        ModelVersion = ShowModelBadge ? ModelVersionLabel.From(Columns.Model) : string.Empty;
 
         EffortLevel = ShowModelBadge ? EffortBarLevel.Resolve(Columns.Effort) : 0;
         ShowEffortBars = ShowModelBadge && ModelEffortTable.SupportsEffort(ModelBadge, Columns.Effort);
@@ -292,6 +293,9 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
     /// per <see cref="ModelEffortTable"/>).</summary>
     public bool ShowEffortBars { get; }
 
+    /// <summary>"5.6", shown right of the model badge; empty when the row's model names no version.</summary>
+    public string ModelVersion { get; }
+
     /// <summary>Accessible text description of this row's state, for
     /// <c>AutomationProperties.Name</c> - never rely on colour alone for accessibility (P1-T4's
     /// hard requirement), so screen readers get the same running/focused information sighted
@@ -324,6 +328,12 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
 
     partial void OnIsSelectedChanged(bool value) => _owner?.OnNodeSelectionChanged(this, value);
 
+    /// <summary>Whether this root row is one of the user's favorite folders (always false for other rows).</summary>
+    [ObservableProperty]
+    private bool _isFavorite;
+
+    partial void OnIsFavoriteChanged(bool value) => AutomationDescription = BuildAutomationDescription();
+
     private string BuildAutomationDescription()
     {
         string kindLabel = Kind switch
@@ -344,7 +354,7 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
 
         return Kind is RootsPanelNodeKind.Session or RootsPanelNodeKind.Agent
             ? $"{kindLabel}: {Text}. {VisualState.AutomationName}.{activity}"
-            : $"{kindLabel}: {Text}.";
+            : $"{kindLabel}: {Text}.{(IsFavorite ? " Favorite." : string.Empty)}";
     }
 
     private string BuildTooltipText()
@@ -459,6 +469,9 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
     private readonly IUserConfirmationService _confirmation;
     private readonly string _configPath;
 
+    /// <summary>The favorite root paths, as stored in <c>accel-folders.json</c>.</summary>
+    private readonly HashSet<string> _favorites;
+
     /// <summary>P3-T1's focus signal, read-only (panel C writes it). Null in the pure-scaffolding /
     /// pre-P3 construction paths, in which case every row's <c>IsFocused</c> simply stays false - the
     /// same behaviour this panel had while <c>IsFocused</c> was a stub.</summary>
@@ -485,6 +498,8 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
         _confirmation = confirmation ?? new MessageBoxConfirmationService();
         _configPath = configPath ?? Accel.Server.RootFoldersConfig.ResolveWritePath();
         _selection = selection;
+        _favorites = new HashSet<string>(
+            Accel.Server.RootFoldersConfig.LoadFull(new[] { _configPath }).Favorites, StringComparer.OrdinalIgnoreCase);
 
         _feed.SnapshotAvailable += OnSnapshotAvailable;
         _feed.SnapshotFailed += OnSnapshotFailed;
@@ -744,6 +759,46 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
 
+    /// <summary>The star button next to "Add root": only favorite root folders are listed. Deliberately not
+    /// remembered across runs, so Accel never opens on an unexpectedly short list.</summary>
+    [ObservableProperty]
+    private bool _showFavoritesOnly;
+
+    /// <summary>The favorites filter is on and no listed root is a favorite - the panel says what to do.</summary>
+    public bool HasNoFavoriteToShow => ShowFavoritesOnly && !Roots.Any(r => r.IsFavorite);
+
+    partial void OnShowFavoritesOnlyChanged(bool value)
+    {
+        ApplyFilter();
+        OnPropertyChanged(nameof(HasNoFavoriteToShow));
+    }
+
+    /// <summary>A root row's "Add to favorites" / "Remove from favorites".</summary>
+    [RelayCommand]
+    private void ToggleFavorite(RootsPanelNodeViewModel? node)
+    {
+        if (node is null || node.Kind != RootsPanelNodeKind.Root || !Path.IsPathRooted(node.Key))
+        {
+            return; // only a real folder can be a favorite
+        }
+
+        bool favorite = !node.IsFavorite;
+        RootFolderEditor.SetFavorite(_configPath, node.Key, favorite);
+        if (favorite)
+        {
+            _favorites.Add(node.Key);
+        }
+        else
+        {
+            _favorites.Remove(node.Key);
+        }
+
+        // Set on the live row: nothing in the telemetry changed, so no rebuild would do it.
+        node.IsFavorite = favorite;
+        ApplyFilter();
+        OnPropertyChanged(nameof(HasNoFavoriteToShow));
+    }
+
     /// <summary>The search box's reset button.</summary>
     [RelayCommand]
     private void ClearSearch() => SearchText = string.Empty;
@@ -765,13 +820,21 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
             {
                 node.IsVisible = true;
             }
-
-            return;
+        }
+        else
+        {
+            foreach (var root in Roots)
+            {
+                ApplyFilterRecursive(root, search);
+            }
         }
 
-        foreach (var root in Roots)
+        if (ShowFavoritesOnly)
         {
-            ApplyFilterRecursive(root, search);
+            foreach (var root in Roots)
+            {
+                root.IsVisible &= root.IsFavorite;
+            }
         }
     }
 
@@ -835,6 +898,8 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
         }
 
         RootFolderEditor.AddRoot(_configPath, folder);
+        // The new folder is not a favorite yet: keeping the filter on would hide what was just added.
+        ShowFavoritesOnly = false;
         _feed.RequestRefresh();
     }
 
@@ -860,6 +925,7 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
         }
 
         RootFolderEditor.RemoveRoot(_configPath, node.Key);
+        _favorites.Remove(node.Key);
         _feed.RequestRefresh();
     }
 
@@ -1262,7 +1328,9 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
 
             RaiseSessionWaitingForAttentionIfNewlyWaiting();
 
-            if (!string.IsNullOrWhiteSpace(SearchText))
+            OnPropertyChanged(nameof(HasNoFavoriteToShow));
+
+            if (!string.IsNullOrWhiteSpace(SearchText) || ShowFavoritesOnly)
             {
                 ApplyFilter();
             }
@@ -1513,6 +1581,7 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
     private RootsPanelNodeViewModel BuildRootNode(MonitorRootNode root)
     {
         var node = new RootsPanelNodeViewModel(root.Path, root.Text, RootsPanelNodeKind.Root, MonitorNodeState.Historical, root.Columns, this);
+        node.IsFavorite = _favorites.Contains(root.Path);
 
         if (root.Sessions.Length == 0 && root.OrphanAgents.Length == 0)
         {

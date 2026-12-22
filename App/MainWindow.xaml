@@ -318,7 +318,7 @@
                 IsRunning x IsFocused visual states are P1-T4's job. This only has to prove the
                 data path: feed -> ViewModel -> bound TreeView.
             -->
-            <Border x:Name="PanelA" Grid.Column="0" BorderBrush="{StaticResource StrokeSubtleBrush}" BorderThickness="0,0,1,0" Background="{StaticResource SurfaceBrush}">
+            <Border x:Name="PanelA" Grid.Column="0" BorderBrush="{StaticResource StrokeSubtleBrush}" BorderThickness="0,0,1,0" Background="{StaticResource NavigationPanelBrush}">
                 <!--
                     Panel A is split over the session tree and the MCP/SKILLS hit-count mini-panels,
                     independently resizable - the same top/splitter/bottom Grid panel B already uses
@@ -355,7 +355,29 @@
                         <Button DockPanel.Dock="Right" Content="+  Add root" Command="{Binding AddRootCommand}"
                                 Style="{StaticResource SecondaryButtonStyle}" Padding="10,3" MinHeight="0"
                                 FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center" />
+                        <!-- Docked after "Add root", so it sits just before it. -->
+                        <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding ShowFavoritesOnly}" Margin="0,0,8,0"
+                                      Padding="8,3" VerticalAlignment="Stretch"
+                                      AutomationProperties.Name="Show favorite folders only"
+                                      ToolTip="Show favorite folders only">
+                            <ToggleButton.Style>
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource FilterToggleButtonStyle}">
+                                    <Setter Property="Content" Value="&#xE734;" />
+                                    <Style.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter Property="Content" Value="&#xE735;" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ToggleButton.Style>
+                            <ToggleButton.FontFamily>Segoe MDL2 Assets</ToggleButton.FontFamily>
+                        </ToggleButton>
                     </DockPanel>
+
+                    <TextBlock DockPanel.Dock="Top" Margin="16,0,16,12" TextWrapping="Wrap"
+                               Style="{StaticResource SecondaryTextStyle}"
+                               Text="No favorite folder yet. Turn the star off, then right-click a folder and choose Add to favorites."
+                               Visibility="{Binding HasNoFavoriteToShow, Converter={StaticResource BoolToVis}}" />
 
                     <!--
                         Search box: filters Roots down to rows matching SearchText (plus any
@@ -585,6 +607,27 @@
                                                 clause) - this Visibility trigger is the visual half
                                                 of that same guard, not a replacement for it.
                                             -->
+                                            <!-- Header is set by the style, so the trigger below can change it. -->
+                                            <MenuItem Command="{Binding PlacementTarget.Tag.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                                                <MenuItem.Icon>
+                                                    <TextBlock Text="&#xE734;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                                                </MenuItem.Icon>
+                                                <MenuItem.Style>
+                                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                        <Setter Property="Header" Value="Add to favorites" />
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding PlacementTarget.DataContext.Kind, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="Root">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding PlacementTarget.DataContext.IsFavorite, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="True">
+                                                                <Setter Property="Header" Value="Remove from favorites" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </MenuItem.Style>
+                                            </MenuItem>
                                             <MenuItem Header="Stop monitoring this folder…"
                                                       Command="{Binding PlacementTarget.Tag.RemoveRootCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                       CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
@@ -781,12 +824,18 @@
                                         family - see ModelBadgeTable. Hidden for root/placeholder
                                         rows (ShowModelBadge=false), which have no model.
                                     -->
-                                    <Border Grid.Column="1" Width="18" Height="18" CornerRadius="4" Margin="0,0,8,0"
-                                            Background="{Binding ModelBadge.ColorHex, Converter={StaticResource HexToBrush}}"
-                                            Visibility="{Binding ShowModelBadge, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="{Binding ModelBadge.Letter}" Foreground="White" FontSize="10" FontWeight="Bold"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,6,0"
+                                                Visibility="{Binding ShowModelBadge, Converter={StaticResource BoolToVis}}">
+                                        <Border Width="18" Height="18" CornerRadius="4"
+                                                Background="{Binding ModelBadge.ColorHex, Converter={StaticResource HexToBrush}}">
+                                            <TextBlock Text="{Binding ModelBadge.Letter}" Foreground="White" FontSize="10" FontWeight="Bold"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <!-- A minimum width, so effort bars and names line up from row to row. -->
+                                        <TextBlock Text="{Binding ModelVersion}" MinWidth="18" Margin="4,0,0,0" VerticalAlignment="Center"
+                                                   FontSize="{StaticResource FontSizeCaption}"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
 
                                     <!--
                                         Effort bars: 1-4 stacked signal bars next to the model
@@ -813,6 +862,12 @@
                                     -->
                                     <TextBlock Grid.Column="3" TextTrimming="CharacterEllipsis"
                                                Style="{StaticResource TreeRowNameTextStyle}">
+                                        <!-- Favorite marker: an inline element, so it takes no room on other rows. -->
+                                        <InlineUIContainer BaselineAlignment="Center">
+                                            <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,5,0"
+                                                       Foreground="{StaticResource TealBrush}" ToolTip="Favorite folder"
+                                                       Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}" />
+                                        </InlineUIContainer>
                                         <Run Text="{Binding DisplayText, Mode=OneWay}" />
                                         <Run Text="{Binding RootSummarySuffix, Mode=OneWay}"
                                              FontWeight="Normal" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -832,7 +887,7 @@
                         window's own column splitters use. Both halves bind to the same
                         McpSkillsPanelViewModel instance; only the collection differs.
                     -->
-                    <Grid Grid.Row="2">
+                    <Grid Grid.Row="2" Background="{StaticResource UtilityPanelBrush}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" MinWidth="80" />
                             <ColumnDefinition Width="4" />
@@ -1426,7 +1481,7 @@
                     "claude-agentgraph.md" §7.1). The header row's caption (StatusText) always shows
                     even while a stale-but-visible graph is rendered (§7.5).
                 -->
-                <Border x:Name="PanelE" Grid.Row="2" BorderBrush="{StaticResource StrokeSubtleBrush}" BorderThickness="0,1,0,0" Background="{StaticResource SurfaceBrush}">
+                <Border x:Name="PanelE" Grid.Row="2" BorderBrush="{StaticResource StrokeSubtleBrush}" BorderThickness="0,1,0,0" Background="{StaticResource NavigationPanelBrush}">
                     <DockPanel LastChildFill="True">
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,10,16,0">
                             <Border Style="{StaticResource SectionHeaderBackdropStyle}" VerticalAlignment="Center">
@@ -1453,7 +1508,7 @@
                 resolve the same focused-folder root (FocusedRootResolver), not one VM split across
                 two views.
             -->
-            <Border x:Name="PanelB" Grid.Column="4" BorderBrush="{StaticResource StrokeSubtleBrush}" BorderThickness="1,0,0,0" Background="{StaticResource SurfaceBrush}">
+            <Border x:Name="PanelB" Grid.Column="4" BorderBrush="{StaticResource StrokeSubtleBrush}" BorderThickness="1,0,0,0" Background="{StaticResource NavigationPanelBrush}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="2*" MinHeight="80" />
@@ -1689,7 +1744,7 @@
                         Changes" / "Changes" like VS Code's Source Control view. No stage/commit/
                         push action yet - list-only, same restraint the file tree applies.
                     -->
-                    <DockPanel x:Name="GitSectionRoot" Grid.Row="2" LastChildFill="True">
+                    <DockPanel x:Name="GitSectionRoot" Grid.Row="2" LastChildFill="True" Background="{StaticResource UtilityPanelBrush}">
                         <StackPanel DockPanel.Dock="Top" Margin="16,16,16,10">
                             <StackPanel Orientation="Horizontal">
                                 <Border Style="{StaticResource SectionHeaderBackdropStyle}" VerticalAlignment="Center">

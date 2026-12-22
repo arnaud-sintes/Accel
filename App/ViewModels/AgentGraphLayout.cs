@@ -16,7 +16,7 @@ using System;
 /// <param name="RowGap">Approximately <c>SpacingSm</c>, deliberately distinct from <see cref="ColumnGap"/>.</param>
 /// <param name="Padding">Approximately <c>SpacingMd</c>, applied uniformly on every edge.</param>
 public readonly record struct AgentGraphLayoutOptions(
-    double CardWidth = 176.0,
+    double CardWidth = 200.0,
     double CardHeight = 52.0,
     double ColumnGap = 56.0,
     double RowGap = 10.0,
@@ -132,9 +132,9 @@ public static class AgentGraphLayout
     // included), "new S()" always binds to the compiler-synthesized, field-zeroing parameterless
     // constructor, never to a user-declared primary constructor's default *values*, even when every
     // primary-constructor parameter has a default. Named constants are the only reliable way to get
-    // AgentGraphLayoutOptions' documented defaults (176/52/56/10/12) back out once a caller has
+    // AgentGraphLayoutOptions' documented defaults (200/52/56/10/12) back out once a caller has
     // already collapsed them to `default` (all-zero).
-    private const double DefaultCardWidth = 176.0;
+    private const double DefaultCardWidth = 200.0;
     private const double DefaultCardHeight = 52.0;
     private const double DefaultColumnGap = 56.0;
     private const double DefaultRowGap = 10.0;

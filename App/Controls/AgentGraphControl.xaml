@@ -119,10 +119,10 @@
                 <Setter Property="Focusable" Value="False" />
             </Style>
 
-            <!-- The card: 176x52, per §7.4's 2-row x 4-column grid. -->
+            <!-- The card: 200x52, per §7.4's 2-row x 4-column grid. -->
             <DataTemplate DataType="{x:Type vm:AgentGraphNodeViewModel}">
-                <Border Width="176" Height="52" Padding="8,6" CornerRadius="{StaticResource RadiusMedium}"
-                        Background="{StaticResource SurfaceElevatedBrush}"
+                <Border Width="200" Height="52" Padding="8,6" CornerRadius="{StaticResource RadiusMedium}"
+                        Background="{StaticResource NavigationCardBrush}"
                         Style="{StaticResource AgentGraphCardBorderStyle}"
                         ToolTip="{Binding TooltipText}"
                         AutomationProperties.Name="{Binding AutomationDescription}">
@@ -145,11 +145,16 @@
                                    Foreground="{Binding VisualState.ColorHex, Converter={StaticResource HexToBrush}}" />
 
                         <!-- Model badge: letter-in-chip, reused verbatim from panel A. -->
-                        <Border Grid.Row="0" Grid.Column="1" Width="18" Height="18" CornerRadius="4" Margin="0,0,8,0"
-                                Background="{Binding ModelBadge.ColorHex, Converter={StaticResource HexToBrush}}">
-                            <TextBlock Text="{Binding ModelBadge.Letter}" Foreground="White" FontSize="10" FontWeight="Bold"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                        <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,0,6,0">
+                            <Border Width="18" Height="18" CornerRadius="4"
+                                    Background="{Binding ModelBadge.ColorHex, Converter={StaticResource HexToBrush}}">
+                                <TextBlock Text="{Binding ModelBadge.Letter}" Foreground="White" FontSize="10" FontWeight="Bold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="{Binding ModelVersion}" MinWidth="18" Margin="4,0,0,0" VerticalAlignment="Center"
+                                       FontSize="{StaticResource FontSizeCaption}"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                        </StackPanel>
 
                         <!-- Effort ring: reused verbatim from panel A. Hidden (not an empty ring) for a
                              model family with no effort concept - see ShowEffortBars/ModelEffortTable. -->

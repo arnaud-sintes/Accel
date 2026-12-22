@@ -34,7 +34,7 @@ public class CreateSessionDialogViewModelTests
     public void ModelFamilies_DefaultsToTheBuiltInCatalog()
     {
         var viewModel = new CreateSessionDialogViewModel();
-        Assert.Equal(ModelCatalog.BuiltIn.Entries.Select(e => e.CliValue), viewModel.ModelFamilies);
+        Assert.Equal(new[] { "fable", "opus", "sonnet", "haiku" }, viewModel.ModelFamilies);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class CreateSessionDialogViewModelTests
             new ModelCatalogEntry("Long", "Long", null, new[] { "low", "medium", "high", "xhigh", "max", "ultracode" })));
 
         viewModel.SelectedModelFamily = "Short";
-        Assert.Equal(new[] { "low", "medium" }, viewModel.EffortLevels);
+        Assert.Equal(new[] { "medium", "low" }, viewModel.EffortLevels);
 
         viewModel.SelectedModelFamily = "Long";
         Assert.Equal(6, viewModel.EffortLevels.Count);

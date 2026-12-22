@@ -16,7 +16,7 @@ namespace Accel.Server;
 /// <c>{"version":2,"roots":["C:\\one"],"sessions":{"&lt;sessionId&gt;":{"displayName":"...",
 /// "pinned":true,"hidden":false,"lastOpenedUtc":"2026-01-01T00:00:00Z"}}}</c>. <c>sessions</c> is
 /// a *sparse override map*, not a session registry - see <see cref="Save"/> for the prune
-/// contract.</para>
+/// contract. v2 also carries an optional <c>favorites</c> array: the roots the user marked as favorite.</para>
 ///
 /// <para>The loader is polymorphic on <see cref="JsonValueKind"/>: an array root is parsed as v1
 /// (roots only, no sessions); an object root is parsed as v2 (<c>version</c>/<c>roots</c>/
@@ -237,12 +237,22 @@ public static class RootFoldersConfig
         string path,
         IReadOnlyList<string> roots,
         IReadOnlyDictionary<string, SessionOverride> sessions,
-        IReadOnlySet<string> keepSessionIds)
+        IReadOnlySet<string> keepSessionIds,
+        IReadOnlyList<string>? favorites = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(sessions);
         ArgumentNullException.ThrowIfNull(keepSessionIds);
+
+        // Null means "not this caller's business": whatever the file already holds is carried over.
+        favorites ??= LoadFull(new[] { path }).Favorites;
+
+        var favoritesArray = new JsonArray();
+        foreach (var favorite in favorites)
+        {
+            favoritesArray.Add(JsonValue.Create(favorite));
+        }
 
         var rootsArray = new JsonArray();
         foreach (var r in roots)
@@ -286,6 +296,7 @@ public static class RootFoldersConfig
         {
             ["version"] = CurrentVersion,
             ["roots"] = rootsArray,
+            ["favorites"] = favoritesArray,
             ["sessions"] = sessionsObj,
         };
 
@@ -339,7 +350,11 @@ public static class RootFoldersConfig
             }
         }
 
-        return new RootFoldersConfigData(roots, sessions);
+        string[] favorites = root.TryGetProperty("favorites", out var favoritesElement) && favoritesElement.ValueKind == JsonValueKind.Array
+            ? ParseRootsArray(favoritesElement)
+            : Array.Empty<string>();
+
+        return new RootFoldersConfigData(roots, sessions) { Favorites = favorites };
     }
 
     private static SessionOverride ParseSessionOverride(JsonElement obj)
@@ -404,4 +419,8 @@ public sealed record SessionOverride(string? DisplayName, bool Pinned, bool Hidd
 /// <summary>The full v1/v2 root-folders config: roots (always) plus the v2 sessions override map.</summary>
 /// <param name="Roots">Root folder paths, verbatim as written in the config file.</param>
 /// <param name="Sessions">Sparse per-session overrides, keyed by session id. Empty for v1 files.</param>
-public sealed record RootFoldersConfigData(string[] Roots, IReadOnlyDictionary<string, SessionOverride> Sessions);
+public sealed record RootFoldersConfigData(string[] Roots, IReadOnlyDictionary<string, SessionOverride> Sessions)
+{
+    /// <summary>The roots the user marked as favorite, as written in the file.</summary>
+    public string[] Favorites { get; init; } = Array.Empty<string>();
+}

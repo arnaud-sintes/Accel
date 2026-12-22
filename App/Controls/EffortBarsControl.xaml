@@ -3,22 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              SnapsToDevicePixels="True">
     <!--
-        Effort as a moon phase: Level 0 (unknown/irrelevant) shows only the hollow TrackRing
-        outline - "visibly different from no control at all" without implying any actual effort
-        value. Level 1-4 (see EffortBarLevel.Resolve) fills LitPath with a waxing moon shape that
-        grows from a thin crescent (level 1) through half (level 2) and gibbous (level 3) to a
-        full disc (level 4) - see EffortBarsControl.xaml.cs's ApplyLevel for how the crescent
-        geometry is computed.
+        Effort as signal bars: five bars of rising height, lit from the left for low (1) to max (5); level 0
+        (unknown) leaves them all dim. Ultracode (6), a mode beyond the ladder, is drawn as five full-height
+        orange bars - a different shape as well as a different colour. Filled in by EffortBarsControl.xaml.cs.
     -->
-    <Grid Width="14" Height="14" VerticalAlignment="Bottom">
-        <Ellipse x:Name="TrackRing" Width="12" Height="12" StrokeThickness="1.25" Fill="Transparent" />
-        <!--
-            Width/Height must match TrackRing's exactly: Path has no intrinsic size of its own, so
-            without an explicit size it defaults to Stretch-filling the full 14x14 Grid cell (Shape's
-            default Stretch="Fill" then scales+repositions the 12x12 geometry to fill that larger box)
-            while TrackRing's explicit 12x12 size gets centered in the same cell - the two would then
-            disagree on both size and offset, showing as the moon fill drifting from the ring's edge.
-        -->
-        <Path x:Name="LitPath" Width="12" Height="12" Visibility="Collapsed" />
-    </Grid>
+    <Canvas x:Name="Bars" Width="14" Height="12" />
 </UserControl>
