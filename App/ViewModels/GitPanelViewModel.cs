@@ -61,6 +61,15 @@ public sealed class GitPanelEntryViewModel
     /// follows for folder vs. file).</summary>
     public string StatusLetter { get; }
 
+    /// <summary>A deleted file has nothing on disk to open.</summary>
+    private bool HasFile => StatusLetter != "D";
+
+    /// <summary>Whether the context menu offers "Open preview".</summary>
+    public bool IsPreviewable => HasFile && Accel.Cli.PreviewFiles.IsPreviewable(Path);
+
+    /// <summary>Whether the context menu offers "Open with default app".</summary>
+    public bool CanOpenExternally => HasFile && Accel.App.Services.ExternalOpen.CanOpen(Path);
+
     public string StatusDescription { get; }
 
     /// <summary>The repository root this entry's <see cref="Path"/> is relative to - passed through

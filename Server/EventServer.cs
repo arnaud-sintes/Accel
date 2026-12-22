@@ -62,6 +62,9 @@ public class EventServer
     /// </summary>
     public PtyRouteRegistry PtySessions { get; } = new PtyRouteRegistry();
 
+    /// <summary>Lets <c>accel open</c> reach the window - see <see cref="PreviewRoutes"/>.</summary>
+    public PreviewGate Preview { get; } = new PreviewGate();
+
     /// <summary>
     /// Builds (but does not start) a <see cref="WebApplication"/> bound to
     /// http://127.0.0.1:{port}, with the five/six event routes mapped.
@@ -99,7 +102,8 @@ public class EventServer
         RootsTreeBuilder? rootsTree = null,
         string? projectsDirOverride = null,
         PtyRouteRegistry? ptySessions = null,
-        bool verbose = false)
+        bool verbose = false,
+        PreviewGate? preview = null)
     {
         var builder = WebApplication.CreateBuilder();
 
@@ -119,6 +123,7 @@ public class EventServer
         PtyRouteRegistry effectivePtySessions = ptySessions ?? new PtyRouteRegistry();
 
         MapRoutes(app, capture, effectiveState, effectiveRoots, effectiveRootsTree, projectsDirOverride, effectivePtySessions, verbose);
+        PreviewRoutes.Map(app, preview ?? new PreviewGate());
 
         return app;
     }
@@ -131,7 +136,7 @@ public class EventServer
     /// regular launch stays silent, only printing the per-event lifecycle lines when opted in.
     /// </summary>
     public WebApplication BuildApp(int port, string? dumpRawDir = null, bool verbose = false) =>
-        Build(port, dumpRawDir, State, Roots, RootsTree, ProjectsDirOverride, PtySessions, verbose);
+        Build(port, dumpRawDir, State, Roots, RootsTree, ProjectsDirOverride, PtySessions, verbose, Preview);
 
     private static void MapRoutes(
         WebApplication app,

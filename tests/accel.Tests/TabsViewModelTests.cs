@@ -79,6 +79,35 @@ internal sealed class FakePtySessionHost : IPtySessionHost
 /// </summary>
 public class TabsViewModelTests
 {
+    [Fact]
+    public async Task ClosingAFileTab_GoesBackToTheSessionItWasOpenedFrom()
+    {
+        var (tabs, _, _, _) = Build();
+        var first = tabs.AddTab("one", projectPath: @"C:\p");
+        tabs.AddTab("two", projectPath: @"C:\p");
+        tabs.SelectTab("one");
+        var file = tabs.AddFileTab(@"C:\p\a.txt", @"C:\p");
+        var other = tabs.AddFileTab(@"C:\p\b.txt", @"C:\p");
+
+        await tabs.CloseTabAsync(other);
+
+        Assert.Same(first, tabs.SelectedTab);
+        Assert.Contains(file, tabs.Tabs);
+    }
+
+    [Fact]
+    public async Task ClosingAFileTab_OfAnotherProject_GoesToThatProjectsSession()
+    {
+        var (tabs, _, _, _) = Build();
+        var mine = tabs.AddTab("one", projectPath: @"C:\p");
+        tabs.AddTab("two", projectPath: @"C:\q");
+        var file = tabs.AddFileTab(@"C:\p\a.txt", @"C:\p");
+
+        await tabs.CloseTabAsync(file);
+
+        Assert.Same(mine, tabs.SelectedTab);
+    }
+
     private static (TabsViewModel Tabs, FakePtySessionHost Host, SessionSelectionService Selection, RecordingUiThreadDispatcher Dispatcher) Build(
         params string[] existingTabIds)
     {

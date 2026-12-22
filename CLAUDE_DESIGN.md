@@ -150,6 +150,11 @@ explicitly cross-referenced in comments to the C# constants they must stay in sy
 `SessionVisualStateResolver`'s `*ColorHex` constants — so the mapping has one source of truth even
 though it's expressed in two places).
 
+**Consistency comes first: a design decision applies to the whole application.** Before changing how one
+element looks or behaves, find every place with the same kind of element (all panels, tabs, dialogs, menus,
+the agent graph) and change them together, or say which ones are left and why. Same role means same size,
+spacing, hover, selection and color. Put the rule in `Theme.xaml` or here rather than at one call site.
+
 **Elevation ladder (background layers, dark theme only — no light theme exists):**
 | Layer | Hex | Usage |
 |---|---|---|
@@ -223,9 +228,11 @@ assistive tech through `TabViewModel.AutomationDescription`/`EditStateSuffix`, a
 own `AutomationProperties.Name` flips between "File content (editable)" and "File content
 (read-only)".
 
-**Selection vs. hover** (`TreeViewItem`): a selected row has the hover fill plus a light left accent
-bar, so the bar tells them apart. The focused session row and the selected tab are filled solid
-apricot.
+**Selection vs. hover:** a selected row has a fill one step stronger than hover (`SurfacePressedBrush`
+over `SurfaceHoverBrush`). No side bar anywhere: not on rows, list items or cards. Anything that reacts to a
+click or double-click shows the hover fill, and a hand cursor. That includes tree rows,
+menu and list entries and expand arrows; only the window's title bar buttons keep the arrow, as in Windows. The focused session row and the selected tab
+are filled solid apricot.
 
 ## 5. MVVM / UI architecture conventions
 

@@ -18,6 +18,7 @@ public enum Verb
     SubagentStatusLine,
     Notify,
     Doctor,
+    Open,
     Unknown,
 }
 
@@ -54,6 +55,9 @@ public sealed class ParsedCommand
     /// <summary>`--route &lt;path&gt;`: the event route to POST to. Only meaningful when
     /// <see cref="Verb"/> is <see cref="Verb.Notify"/>.</summary>
     public string? Route { get; init; }
+
+    /// <summary>The file to preview. Only meaningful when <see cref="Verb"/> is <see cref="Verb.Open"/>.</summary>
+    public string? FilePath { get; init; }
 }
 
 /// <summary>
@@ -90,10 +94,15 @@ public static class ArgParser
         var verbose = false;
         string? dumpRawDir = null;
         string? route = null;
+        string? filePath = null;
 
         for (; i < args.Length; i++)
         {
-            if (string.Equals(args[i], PortFlag, StringComparison.Ordinal) && i + 1 < args.Length)
+            if (verb == Verb.Open && filePath is null && !args[i].StartsWith("--", StringComparison.Ordinal))
+            {
+                filePath = args[i];
+            }
+            else if (string.Equals(args[i], PortFlag, StringComparison.Ordinal) && i + 1 < args.Length)
             {
                 if (int.TryParse(args[i + 1], out var parsedPort))
                 {
@@ -131,6 +140,7 @@ public static class ArgParser
             Verbose = verbose,
             UnknownVerbText = unknownText,
             Route = route,
+            FilePath = filePath,
         };
     }
 
@@ -140,6 +150,7 @@ public static class ArgParser
         "subagent-statusline" => (Verb.SubagentStatusLine, null),
         "notify" => (Verb.Notify, null),
         "doctor" => (Verb.Doctor, null),
+        "open" => (Verb.Open, null),
         _ => (Verb.Unknown, token),
     };
 }

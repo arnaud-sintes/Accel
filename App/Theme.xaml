@@ -361,6 +361,7 @@
         Hover is the neutral overlay: the accent is kept for "the session you are in".
     -->
     <Style TargetType="MenuItem">
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyBase}" />
@@ -662,6 +663,27 @@
         <Setter Property="MinHeight" Value="0" />
     </Style>
 
+    <!--
+        Buttons inside a panel (header actions, git toolbar, operation banner) are all one compact size, whether
+        primary or outlined. Dialog buttons keep the full 32px of the styles above. A call site sets
+        neither Padding, MinHeight nor FontSize.
+    -->
+    <sys:Double x:Key="PanelButtonHeight">26</sys:Double>
+
+    <Style x:Key="PanelPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+        <Setter Property="Height" Value="{StaticResource PanelButtonHeight}" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    </Style>
+
+    <Style x:Key="PanelSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+        <Setter Property="Height" Value="{StaticResource PanelButtonHeight}" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    </Style>
+
     <!-- ==================== TEXT INPUT ==================== -->
     <!--
         Retemplated (not just recoloured) so the input gets the 6px radius and a real focus ring:
@@ -805,6 +827,7 @@
 
     <!-- Selected/hovered combo-box list rows, styled the same as every other flat list row. -->
     <Style TargetType="ComboBoxItem">
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
@@ -838,16 +861,12 @@
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
     </Style>
 
-    <!--
-        Rounded row with a hover/selected fill, plus a left accent bar on the selected row - the
-        selected state therefore survives a colour-blind/high-contrast reading (bar present or
-        absent), not only the teal tint.
-    -->
+    <!-- Rounded row: a hover fill, and a fill one step stronger when selected. No side bar. -->
     <Style TargetType="ListBoxItem">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
-        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="Padding" Value="13,6,10,6" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Template">
@@ -855,17 +874,9 @@
                 <ControlTemplate TargetType="ListBoxItem">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6"
                             SnapsToDevicePixels="True">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border x:Name="AccentBar" Grid.Column="0" Width="3" CornerRadius="2"
-                                    Margin="0,4" Background="Transparent" />
-                            <ContentPresenter Grid.Column="1" Margin="{TemplateBinding Padding}"
-                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="Center" />
-                        </Grid>
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -873,7 +884,6 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource SurfacePressedBrush}" />
-                            <Setter TargetName="AccentBar" Property="Background" Value="{StaticResource TextPrimaryBrush}" />
                             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -899,6 +909,7 @@
         template below, so it applies either way.
     -->
     <Style x:Key="ExpandCollapseToggleStyle" TargetType="ToggleButton">
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Width" Value="20" />
         <Setter Property="Height" Value="24" />
@@ -939,13 +950,13 @@
         Style trigger on it would light up every ancestor. The trigger below is on the header
         Border's own IsMouseOver instead, which is true only over that one row.
 
-        Selected rows get the neutral overlay plus a light left bar, so selection differs from hover by
-        shape. Solid accent is not selection: it marks the focused session (AccentSurface.Highlight).
+        Selected rows get a fill a step stronger than hover, and no side bar.
+        Solid accent is not selection: it marks the focused session (AccentSurface.Highlight).
     -->
     <Style TargetType="TreeViewItem">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-        <Setter Property="Padding" Value="6,5" />
+        <Setter Property="Padding" Value="9,5,6,5" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -971,24 +982,20 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6" Margin="0,1" SnapsToDevicePixels="True">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Border x:Name="AccentBar" Grid.Column="0" Width="3" CornerRadius="2"
-                                        Margin="0,3" Background="Transparent" />
-                                <ContentPresenter x:Name="PART_Header" Grid.Column="1" ContentSource="Header"
-                                                  Margin="{TemplateBinding Padding}"
-                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                  VerticalAlignment="Center" />
-                            </Grid>
+                                CornerRadius="6" Margin="0,1" SnapsToDevicePixels="True" Cursor="Hand">
+                            <ContentPresenter x:Name="PART_Header" ContentSource="Header"
+                                              Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" />
                         </Border>
 
                         <ItemsPresenter x:Name="ItemsHost" Grid.Row="1" Grid.Column="1" />
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <!-- A placeholder row (no key) does nothing when clicked. -->
+                        <DataTrigger Binding="{Binding Key}" Value="">
+                            <Setter TargetName="Bd" Property="Cursor" Value="Arrow" />
+                        </DataTrigger>
                         <Trigger Property="IsExpanded" Value="False">
                             <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed" />
                         </Trigger>
@@ -999,8 +1006,7 @@
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
-                            <Setter TargetName="AccentBar" Property="Background" Value="{StaticResource TextPrimaryBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource SurfacePressedBrush}" />
                         </Trigger>
                         <!-- The focused session's row (panel A sets Highlight). After IsSelected so it wins when the
                              row is both. IsOn goes on Bd, not on the item: child rows must not inherit it. -->
@@ -1008,7 +1014,6 @@
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentBrush}" />
                             <Setter TargetName="Bd" Property="controls:AccentSurface.IsOn" Value="True" />
                             <Setter TargetName="Bd" Property="TextElement.Foreground" Value="{StaticResource OnAccentBrush}" />
-                            <Setter TargetName="AccentBar" Property="Background" Value="{StaticResource OnAccentBrush}" />
                         </Trigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>

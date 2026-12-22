@@ -410,6 +410,12 @@ and guarantees they don't outlive the app even across crashes.
   and `terminal.js`'s custom key handler, which swallows the combination (xterm would send a plain Tab to the
   child) and posts `{source: "terminal-key", action: "next-tab" | "previous-tab"}` -> `TerminalView.TabCycleRequested`.
   The markdown preview is a second WebView2 with no such bridge, so the shortcut does not work while it has focus.
+- **Preview tabs** — `accel open <file>` (`Cli/OpenCommand`) posts to `POST /preview/open` (`Server/PreviewRoutes`) with the
+  secret written at each start to `accel-preview.json`; requests carrying an `Origin` are refused. The route calls
+  `MainWindow.OpenPreview` -> `TabsViewModel.OpenPreview` (`TabKind.Preview`, tab id `preview:<path>`), shown by the single
+  `App/Controls/PreviewView`. It serves the file's folder to WebView2 itself under a made-up host and refuses every other
+  address; that isolation is the reason not to switch it to `SetVirtualHostNameToFolderMapping`. `Cli/PreviewSkill` writes the
+  skill that tells sessions about the command.
 - **`RootsPanelViewModel.cs`** (panel A) — owns the folder/session tree (no sub-agent rows: panel E shows those), fed exclusively by
   `ITelemetryFeed` (never touches `SessionState.Changed`, a `FileSystemWatcher`, or HTTP directly).
   Rebuild-and-diff: captures expanded keys/selection before clearing, re-expands via

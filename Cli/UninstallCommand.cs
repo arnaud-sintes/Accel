@@ -12,8 +12,11 @@ using Accel.Settings;
 public static class UninstallCommand
 {
     /// <summary>Convenience entry point for the CLI: real settings.json, real state file.</summary>
-    public static int Run(TextWriter output) =>
-        Run(AccelPaths.DefaultSettingsPath(), FileBackedStatusLineChainStore.DefaultPath(), output);
+    public static int Run(TextWriter output)
+    {
+        PreviewSkill.Remove(PreviewSkill.DefaultPath());
+        return Run(AccelPaths.DefaultSettingsPath(), FileBackedStatusLineChainStore.DefaultPath(), output);
+    }
 
     /// <summary>Test seam: explicit settings/state paths.</summary>
     public static int Run(string settingsPath, string statePath, TextWriter output)

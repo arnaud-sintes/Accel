@@ -19,7 +19,7 @@ Native Windows C# tool that monitors Claude Code local session activity. Running
 dotnet build accel.sln
 ```
 
-This builds the main `accel` project and the `accel.Tests` project (xUnit, 1599 tests).
+This builds the main `accel` project and the `accel.Tests` project (xUnit, 1672 tests).
 
 ## Publishing
 
@@ -45,6 +45,7 @@ The exe requires no .NET runtime on the target machine — it includes everythin
 - **`accel --port <n>`** — Same as above, but bind the server (and register hooks) on a different port than the default 40010.
 - **`accel --verbose`** — Same as the default start, but also prints the diagnostic console output that a normal launch suppresses (per-event lifecycle lines, the full hook-install summary).
 - **`accel --uninstall`** — Remove all Accel-registered hooks from settings.json and restore any pre-existing `statusLine`/`subagentStatusLine` settings, then exit immediately (no server/UI started).
+- **`accel open <file>`** — Asks the running Accel to show a file (HTML, SVG, PNG, JPEG, GIF, WebP, BMP, ICO or PDF) in a preview tab. Accel writes a Claude Code skill (`%USERPROFILE%\.claude\skills\accel-preview\`) at startup, so you can just ask a session to "open a tab with the mockup"; `--uninstall` removes it.
 - **`accel doctor`** — Short-lived, UI-less pre-flight diagnostic. Checks that `claude` resolves to a native executable (not an npm-style `.cmd`/`.bat`/`.ps1` shim) and that the WebView2 Evergreen runtime is installed (needed by the terminal panel). Prints `[OK]`/`[FAIL]` per check and exits 1 if anything failed.
 - **`accel notify --port <n> --route <path> -H "X-Accel-Hook: <Event>"`** — **Internal verb, invoked by Claude Code itself as a short-lived child process** (this is what the four installed hooks actually run instead of `curl.exe`). Reads the hook's JSON payload from stdin, POSTs it to `http://127.0.0.1:<port><path>`, and always exits 0 having printed nothing — a connection refusal (Accel not running yet) is swallowed silently rather than surfacing as a hook error.
 - **`accel statusline --port <n>`** — **Internal verb, invoked by Claude Code itself as a short-lived child process.** Reads the statusline payload from stdin, posts it to the server, and re-prints the chained original status line. Always exits 0.
@@ -162,6 +163,9 @@ The monitor window is split into five panels (`A`–`E`), each bound to its own 
   | `Esc` | Close the find bar |
 
 - **Panel E — Agent Graph** (`AgentGraphViewModel`, bottom of the center column): a left-to-right node graph of the focused session's currently running sub-agents (parent first, bezier connectors), each card showing model badge and an `EffortBarsControl` moon-phase gauge for its effort level (six tiers: low/medium/high/xhigh/max/ultracode). It renders an explicit empty state ("no session focused" / "no longer in the tree") rather than a blank pane when there is nothing to draw.
+- **Preview tabs** (panel D): a page, image or PDF, opened by `accel open` or from the FILES panel (right-click → *Open preview*; double-click for images and PDFs). The tab reloads when the file changes. A previewed page can run scripts but only reads files from its own folder: no network, no pop-ups or downloads. It comes to the front only if you are looking at the session that asked.
+- **Other files** (Word, Excel, archives…): right-click in the FILES or GIT panel → *Open with default app* hands the file to Windows. Programs, scripts, installers and shortcuts are never offered.
+- **Closing a file, diff or preview tab** returns to the session it was opened from, or to a session of its project.
 
 ## Example Usage
 
@@ -185,4 +189,4 @@ accel doctor
 dotnet test Accel.sln
 ```
 
-Runs 1622 unit tests covering settings merge/diff, hook registration, state management, CLI parsing, session/folder tree enumeration, the file/git/MCP-Skills panels, git actions and merge-conflict handling, filesystem create/rename/move/delete planning, document search, file-edit buffers and encoding/line-ending round-trips, and per-model effort gating, plus model/effort discovery (reading Claude Code's model list, its cache and fallback).
+Runs 1672 unit tests covering settings merge/diff, hook registration, state management, CLI parsing, session/folder tree enumeration, the file/git/MCP-Skills panels, git actions and merge-conflict handling, filesystem create/rename/move/delete planning, document search, file-edit buffers and encoding/line-ending round-trips, and per-model effort gating, plus model/effort discovery (reading Claude Code's model list, its cache and fallback).

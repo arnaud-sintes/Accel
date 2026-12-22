@@ -122,9 +122,12 @@ switch (parsed.Verb)
     case Verb.Doctor:
         return DoctorCommand.Run(Console.Out);
 
+    case Verb.Open:
+        return await OpenCommand.RunAsync(parsed.FilePath);
+
     case Verb.Unknown:
         Console.Error.WriteLine($"Unknown argument: '{parsed.UnknownVerbText}'");
-        Console.Error.WriteLine("Usage: accel [--port <n>] [--uninstall] [--verbose] | accel doctor");
+        Console.Error.WriteLine("Usage: accel [--port <n>] [--uninstall] [--verbose] | accel doctor | accel open <file>");
         return 1;
 
     case Verb.Start:
@@ -155,6 +158,18 @@ static async Task<int> RunCombinedAsync(int port, string? dumpRawDir, bool verbo
     var app = server.BuildApp(port, dumpRawDir, verbose);
     await app.StartAsync();
     Console.WriteLine($"Accel listening on http://127.0.0.1:{port}");
+
+    // Only now that the port is ours: a second Accel that failed to start must not replace the first one's secret.
+    var previewEndpoint = PreviewEndpoint.Create(port);
+    try
+    {
+        previewEndpoint.Save(PreviewEndpoint.DefaultPath());
+        server.Preview.Token = previewEndpoint.Token;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine($"Preview requests are unavailable: {ex.Message}");
+    }
     if (dumpRawDir is not null)
     {
         Console.WriteLine($"Raw payload capture enabled -> {dumpRawDir}");
@@ -323,6 +338,9 @@ static async Task<int> RunCombinedAsync(int port, string? dumpRawDir, bool verbo
         // MainWindow leave this null, so they neither prompt nor overwrite the user's saved tabs.
         mainWindow.OpenTabs = new Accel.App.Services.OpenTabsStore(Accel.App.Services.OpenTabsStore.DefaultPath());
         mainWindow.ModelCatalog = modelCatalog;
+        var window = mainWindow;
+        server.Preview.Open = (path, sessionId) =>
+            window.Dispatcher.InvokeAsync(() => window.OpenPreview(path, sessionId)).Task;
         mainWindow.Loaded += (_, _) =>
         {
             rootsPanel.Start();
@@ -364,6 +382,7 @@ static async Task<int> RunCombinedAsync(int port, string? dumpRawDir, bool verbo
             // user-data folder - see MarkdownPreviewView's class doc) - disposed the same way, for the
             // same reason.
             mainWindow!.MarkdownPreview.Dispose();
+            mainWindow!.Preview.Dispose();
         };
 
         wpfApp.Run(mainWindow);

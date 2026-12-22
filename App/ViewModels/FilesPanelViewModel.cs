@@ -84,6 +84,12 @@ public sealed partial class FilesPanelNodeViewModel : ObservableObject
 
     public bool IsDirectory { get; }
 
+    /// <summary>Whether the context menu offers "Open with default app" - see <see cref="Accel.App.Services.ExternalOpen"/>.</summary>
+    public bool CanOpenExternally => !IsDirectory && Accel.App.Services.ExternalOpen.CanOpen(Key);
+
+    /// <summary>Whether the file can be shown in a preview tab (the context menu's "Open preview").</summary>
+    public bool IsPreviewable => !IsDirectory && Accel.Cli.PreviewFiles.IsPreviewable(Name);
+
     /// <summary>Dotfile/dot-directory convention (<c>.git</c>, <c>.vscode</c>, ...) - the only
     /// "hidden" signal available without a filesystem round-trip per row, and the one every
     /// cross-platform tool already treats as the hidden convention.</summary>

@@ -37,7 +37,7 @@
             <SolidColorBrush x:Key="IdleBrush" Color="#FFBCC6DA" />
 
             <!--
-                Never colour-only for state (CLAUDE_DESIGN.md §4): BorderThickness/the accent bar
+                Never colour-only for state (CLAUDE_DESIGN.md §4): BorderThickness and the solid fill
                 carry IsFocused independently of colour, and the name text's FontWeight (below)
                 carries IsRunning independently of both.
             -->
@@ -201,11 +201,7 @@
                         <TextBlock Grid.Row="0" Grid.Column="3" Text="{Binding DisplayName}"
                                    TextTrimming="CharacterEllipsis" Style="{StaticResource AgentGraphNodeNameTextStyle}" />
 
-                        <!-- Row 1: the focused-state left accent bar, plus "duration · tokens · context". -->
-                        <Rectangle Grid.Row="1" Grid.Column="0" Width="3" Height="18" Margin="0,4,0,0"
-                                   HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5"
-                                   Fill="{StaticResource OnAccentBrush}"
-                                   Visibility="{Binding IsFocused, Converter={StaticResource BoolToVis}}" />
+                        <!-- Row 1: "duration · tokens · context". -->
                         <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding DetailText}"
                                    Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                                    FontSize="{StaticResource FontSizeCaption}">

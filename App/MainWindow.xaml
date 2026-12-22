@@ -46,27 +46,69 @@
                 working-tree copy reads as text) for Added/Untracked/Deleted, a read-only diff for
                 Modified (see GitPanelEntryViewModel.IsOpenable and
                 MainWindow.GitChangeRow_MouseLeftButtonDown, which no-ops for a non-openable status,
-                e.g. Renamed/Conflict). This Grid is not a
+                e.g. Renamed/Conflict). This Border is not a
                 Control, so it has no MouseDoubleClick routed event - ClickCount is checked manually
                 instead.
             -->
-            <Grid Margin="8,3" ToolTip="{Binding Path}" AutomationProperties.Name="{Binding AutomationDescription}"
-                  MouseLeftButtonDown="GitChangeRow_MouseLeftButtonDown"
-                  Tag="{Binding RelativeSource={RelativeSource AncestorType=ItemsControl}, Path=DataContext}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <Border CornerRadius="6" Padding="8,3" ToolTip="{Binding Path}" AutomationProperties.Name="{Binding AutomationDescription}"
+                    MouseLeftButtonDown="GitChangeRow_MouseLeftButtonDown"
+                    Tag="{Binding RelativeSource={RelativeSource AncestorType=ItemsControl}, Path=DataContext}">
+                <!-- Every row has a context menu, and most open on a double-click: show it on hover. -->
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsOpenable}" Value="True">
+                                <Setter Property="Cursor" Value="Hand" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <!--
                     Stage/Unstage/Discard - each bound straight to a GitPanelViewModel command via
-                    PlacementTarget.Tag (this Grid's own Tag, set above to the ItemsControl's
+                    PlacementTarget.Tag (this Border's own Tag, set above to the ItemsControl's
                     DataContext) since a ContextMenu opens its own popup, outside this Grid's visual
                     tree - a plain RelativeSource lookup from inside the menu wouldn't find
                     GitPanelViewModel. Same indirection the FILES tree's row context menus use via
                     TreeViewItem.Tag.
                 -->
-                <Grid.ContextMenu>
+                <Border.ContextMenu>
                     <ContextMenu>
+                        <MenuItem Header="Open preview">
+                            <MenuItem.Icon>
+                                <TextBlock Text="&#xE890;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                            </MenuItem.Icon>
+                            <MenuItem.Style>
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <EventSetter Event="Click" Handler="OpenPreviewMenuItem_Click" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PlacementTarget.DataContext.IsPreviewable, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </MenuItem.Style>
+                        </MenuItem>
+                        <MenuItem Header="Open with default app">
+                            <MenuItem.Icon>
+                                <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                            </MenuItem.Icon>
+                            <MenuItem.Style>
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <EventSetter Event="Click" Handler="OpenWithDefaultAppMenuItem_Click" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PlacementTarget.DataContext.CanOpenExternally, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </MenuItem.Style>
+                        </MenuItem>
                         <MenuItem Header="Stage"
                                   Command="{Binding PlacementTarget.Tag.StageFileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
@@ -105,45 +147,51 @@
                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   Visibility="{Binding IsConflicted, Converter={StaticResource InverseBoolToVis}}" />
                     </ContextMenu>
-                </Grid.ContextMenu>
-                <TextBlock Grid.Column="0" Text="{Binding Path}" TextTrimming="CharacterEllipsis"
-                           VerticalAlignment="Center" Style="{StaticResource SecondaryTextStyle}" />
-                <TextBlock Grid.Column="1" Text="{Binding StatusLetter}" Margin="8,0,0,0"
-                           FontWeight="Bold" HorizontalAlignment="Center" MinWidth="14"
-                           VerticalAlignment="Center">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryTextStyle}">
-                            <Setter Property="FontWeight" Value="Bold" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding StatusLetter}" Value="M">
-                                    <Setter Property="Foreground" Value="{StaticResource WarningTextBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding StatusLetter}" Value="A">
-                                    <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding StatusLetter}" Value="D">
-                                    <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
-                                </DataTrigger>
-                                <!-- "U" is unmerged/conflicted ONLY - untracked keeps its own "+" badge
-                                     below (it used to be folded onto this letter, which made the two
-                                     indistinguishable). -->
-                                <DataTrigger Binding="{Binding StatusLetter}" Value="U">
-                                    <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding StatusLetter}" Value="R">
-                                    <Setter Property="Foreground" Value="{StaticResource TealBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding StatusLetter}" Value="C">
-                                    <Setter Property="Foreground" Value="{StaticResource TealBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding StatusLetter}" Value="+">
-                                    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </Grid>
+                </Border.ContextMenu>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding Path}" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Style="{StaticResource SecondaryTextStyle}" />
+                    <TextBlock Grid.Column="1" Text="{Binding StatusLetter}" Margin="8,0,0,0"
+                               FontWeight="Bold" HorizontalAlignment="Center" MinWidth="14"
+                               VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryTextStyle}">
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusLetter}" Value="M">
+                                        <Setter Property="Foreground" Value="{StaticResource WarningTextBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusLetter}" Value="A">
+                                        <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusLetter}" Value="D">
+                                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                    </DataTrigger>
+                                    <!-- "U" is unmerged/conflicted ONLY - untracked keeps its own "+" badge
+                                         below (it used to be folded onto this letter, which made the two
+                                         indistinguishable). -->
+                                    <DataTrigger Binding="{Binding StatusLetter}" Value="U">
+                                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusLetter}" Value="R">
+                                        <Setter Property="Foreground" Value="{StaticResource TealBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusLetter}" Value="C">
+                                        <Setter Property="Foreground" Value="{StaticResource TealBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusLetter}" Value="+">
+                                        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Border>
         </DataTemplate>
 
         <!--
@@ -355,16 +403,15 @@
                         tree's context menu below (right-click a root row) rather than a toolbar
                         button, since it needs a target node - see RootsPanelViewModel.RemoveRootCommand.
                     -->
-                    <DockPanel DockPanel.Dock="Top" Margin="16,16,16,10" LastChildFill="False">
-                        <Border Style="{StaticResource SectionHeaderBackdropStyle}">
+                    <DockPanel DockPanel.Dock="Top" Margin="16,14,16,8" LastChildFill="False">
+                        <Border Style="{StaticResource SectionHeaderBackdropStyle}" VerticalAlignment="Center">
                             <TextBlock Text="SESSIONS" Style="{StaticResource SectionHeaderTextStyle}" />
                         </Border>
                         <Button DockPanel.Dock="Right" Content="+  Add root" Command="{Binding AddRootCommand}"
-                                Style="{StaticResource SecondaryButtonStyle}" Padding="10,3" MinHeight="0"
-                                FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center" />
+                                Style="{StaticResource PanelSecondaryButtonStyle}" VerticalAlignment="Center" />
                         <!-- Docked after "Add root", so it sits just before it. -->
                         <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding ShowFavoritesOnly}" Margin="0,0,8,0"
-                                      Padding="8,3" VerticalAlignment="Stretch"
+                                      Padding="8,0" Height="{StaticResource PanelButtonHeight}" VerticalAlignment="Center"
                                       AutomationProperties.Name="Show favorite folders only"
                                       ToolTip="Show favorite folders only">
                             <ToggleButton.Style>
@@ -847,6 +894,21 @@
                                                Style="{StaticResource TreeRowNameTextStyle}" />
 
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                                        <!-- A closed session's details fade with its name; the focused row stays at full strength. -->
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding Kind}" Value="Session" />
+                                                            <Condition Binding="{Binding IsDimmed}" Value="True" />
+                                                            <Condition Binding="{Binding Path=(controls:AccentSurface.IsOn), RelativeSource={RelativeSource Self}}" Value="False" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Opacity" Value="0.4" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
                                         <StackPanel Orientation="Horizontal"
                                                 Visibility="{Binding ShowModelBadge, Converter={StaticResource BoolToVis}}">
                                         <Border Width="18" Height="18" CornerRadius="4">
@@ -1179,6 +1241,9 @@
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding IsShellTab}" Value="True">
                                                                     <Setter Property="Foreground" Value="{StaticResource WarningTextBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsPreviewTab}" Value="True">
+                                                                    <Setter Property="Foreground" Value="#FF9BE3AF" />
                                                                 </DataTrigger>
                                                                 <!-- T7: unsaved edits read as bold, paired with the ●
                                                                      marker beside the title - weight+glyph, never
@@ -1578,6 +1643,11 @@
                             <Border x:Name="MarkdownPreviewHost" Background="{StaticResource TerminalBackgroundBrush}" Visibility="Collapsed">
                                 <controls:MarkdownPreviewView x:Name="MarkdownPreview" />
                             </Border>
+
+                            <!-- A preview tab's page, image or PDF: a third WebView2, so the same collapse rule. -->
+                            <Border x:Name="PreviewHost" Background="{StaticResource TerminalBackgroundBrush}" Visibility="Collapsed">
+                                <controls:PreviewView x:Name="Preview" />
+                            </Border>
                         </Grid>
                     </Border>
                 </Grid>
@@ -1771,6 +1841,38 @@
                                                         </Style>
                                                     </Separator.Style>
                                                 </Separator>
+                                                <MenuItem Header="Open preview">
+                                                    <MenuItem.Icon>
+                                                        <TextBlock Text="&#xE890;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                                                    </MenuItem.Icon>
+                                                    <MenuItem.Style>
+                                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <EventSetter Event="Click" Handler="OpenPreviewMenuItem_Click" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding PlacementTarget.DataContext.IsPreviewable, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </MenuItem.Style>
+                                                </MenuItem>
+                                                <MenuItem Header="Open with default app">
+                                                    <MenuItem.Icon>
+                                                        <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                                                    </MenuItem.Icon>
+                                                    <MenuItem.Style>
+                                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <EventSetter Event="Click" Handler="OpenWithDefaultAppMenuItem_Click" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding PlacementTarget.DataContext.CanOpenExternally, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </MenuItem.Style>
+                                                </MenuItem>
                                                 <MenuItem Header="Rename / Move…"
                                                           Command="{Binding PlacementTarget.Tag.MoveRenameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                           CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
@@ -1868,8 +1970,10 @@
                                            VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
                                 <TextBlock Text="{Binding RepoName}" Margin="4,0,0,0" FontSize="{StaticResource FontSizeCaption}"
                                            Foreground="{StaticResource TextPrimaryBrush}" FontWeight="Bold" />
-                                <TextBlock Text="&#xE7BB;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="10,0,0,0"
-                                           VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
+                                <!-- Drawn here: the icon font has no branch glyph. -->
+                                <Path Width="12" Height="12" Margin="10,0,0,0" VerticalAlignment="Center" Stretch="None"
+                                      Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.2"
+                                      Data="M 1.5,2.5 a 1.5,1.5 0 1 0 3,0 a 1.5,1.5 0 1 0 -3,0 M 1.5,9.5 a 1.5,1.5 0 1 0 3,0 a 1.5,1.5 0 1 0 -3,0 M 7.5,2.5 a 1.5,1.5 0 1 0 3,0 a 1.5,1.5 0 1 0 -3,0 M 3,4 V 8 M 9,4 C 9,6.5 5,6 3,8" />
                                 <!--
                                     Branch switcher: replaces what used to be a plain RemoteBranchText
                                     label. ItemsSource is local branch names only (AvailableBranches) -
@@ -1923,9 +2027,9 @@
                                                AutomationProperties.LiveSetting="Polite" />
                                     <Button Content="Continue" Command="{Binding ContinueOperationCommand}"
                                             IsEnabled="{Binding CanContinueOperation}"
-                                            Style="{StaticResource PrimaryButtonStyle}" Padding="10,2" MinHeight="0" Margin="10,0,0,0" />
+                                            Style="{StaticResource PanelPrimaryButtonStyle}" Margin="10,0,0,0" />
                                     <Button Content="Abort…" Command="{Binding AbortOperationCommand}"
-                                            Style="{StaticResource SecondaryButtonStyle}" Padding="10,2" MinHeight="0" Margin="6,0,0,0" />
+                                            Style="{StaticResource PanelSecondaryButtonStyle}" Margin="6,0,0,0" />
                                 </StackPanel>
                             </Border>
 
@@ -1939,13 +2043,13 @@
                                         Visibility="{Binding HasRepo, Converter={StaticResource BoolToVis}}"
                                         IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
                                 <Button Content="Stage all" Command="{Binding StageAllCommand}"
-                                        Style="{StaticResource SecondaryButtonStyle}" Padding="10,4" MinHeight="0" />
+                                        Style="{StaticResource PanelSecondaryButtonStyle}" />
                                 <Button Content="Commit…" Command="{Binding CommitCommand}"
-                                        Style="{StaticResource PrimaryButtonStyle}" Padding="10,4" MinHeight="0" Margin="8,0,0,0" />
+                                        Style="{StaticResource PanelPrimaryButtonStyle}" Margin="8,0,0,0" />
                                 <Button Content="Push" Command="{Binding PushCommand}"
-                                        Padding="10,4" MinHeight="0" Margin="8,0,0,0" />
+                                        Style="{StaticResource PanelSecondaryButtonStyle}" Margin="8,0,0,0" />
                                 <Button Content="Pull" Command="{Binding PullCommand}"
-                                        Padding="10,4" MinHeight="0" Margin="8,0,0,0" />
+                                        Style="{StaticResource PanelSecondaryButtonStyle}" Margin="8,0,0,0" />
                                 <ProgressBar IsIndeterminate="True" Width="60" Height="4" Margin="10,0,0,0" VerticalAlignment="Center"
                                              Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock Text="{Binding BusyStatusText}" Margin="8,0,0,0" VerticalAlignment="Center"

@@ -18,14 +18,17 @@ using Accel.Versioning;
 public static class InstallCommand
 {
     /// <summary>Convenience entry point for the CLI: real settings.json, real exe path, real probe.</summary>
-    public static int Run(int port, TextWriter output) =>
-        Run(
+    public static int Run(int port, TextWriter output)
+    {
+        PreviewSkill.Install(PreviewSkill.DefaultPath(), AccelPaths.CurrentExePath());
+        return Run(
             port,
             AccelPaths.DefaultSettingsPath(),
             AccelPaths.CurrentExePath(),
             FileBackedStatusLineChainStore.DefaultPath(),
             output,
             ClaudeVersionProbe.GetInstalledVersion);
+    }
 
     /// <summary>Test seam: explicit settings/exe/state paths and version probe.</summary>
     public static int Run(

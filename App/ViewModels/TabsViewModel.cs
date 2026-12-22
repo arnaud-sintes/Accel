@@ -46,6 +46,10 @@ public enum TabKind
     /// never look the same at a glance.
     /// </summary>
     Shell,
+
+    /// <summary>A rendered view of a file - a page, image or PDF - in panel D's <c>PreviewView</c>. Has no
+    /// <c>PtySession</c> behind it and no edit state.</summary>
+    Preview,
 }
 
 /// <summary>
@@ -101,6 +105,25 @@ public sealed partial class TabViewModel : ObservableObject
         ArgumentException.ThrowIfNullOrEmpty(tabId);
         return new TabViewModel(tabId, title, TabKind.Shell);
     }
+
+    /// <summary>A preview of <paramref name="filePath"/>. Its <see cref="TabId"/> is prefixed so that the same
+    /// file can also be open as text in a file tab.</summary>
+    public static TabViewModel ForPreview(string filePath)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(filePath);
+        return new TabViewModel(PreviewTabId(filePath), System.IO.Path.GetFileName(filePath), TabKind.Preview)
+        {
+            PreviewPath = filePath,
+        };
+    }
+
+    internal static string PreviewTabId(string filePath) => "preview:" + filePath;
+
+    /// <summary>The file a <see cref="TabKind.Preview"/> tab shows; null for every other kind.</summary>
+    public string? PreviewPath { get; private init; }
+
+    /// <summary>See <see cref="IsFileTab"/>'s remarks.</summary>
+    public bool IsPreviewTab => Kind == TabKind.Preview;
 
     private TabViewModel(string tabId, string title, TabKind kind)
     {
@@ -178,6 +201,10 @@ public sealed partial class TabViewModel : ObservableObject
     /// directory itself when no root contains it). What a new terminal uses to find the tabs of "its"
     /// project, so it can sit right next to them in the strip.</summary>
     public string? ProjectPath { get; set; }
+
+    /// <summary>For a tab with no process behind it (file, diff, preview): the session or terminal tab it was
+    /// last opened from, which gets the focus back when this one closes.</summary>
+    public string? OriginTabId { get; set; }
 
     /// <summary>Only set for <see cref="TabKind.GitChange"/> - see <see cref="ForGitChange"/>.</summary>
     public string? GitRepoRootPath { get; private init; }
@@ -292,6 +319,7 @@ public sealed partial class TabViewModel : ObservableObject
         TabKind.Shell => "", // CommandPrompt - literally what this tab is
         TabKind.Session => "", // People
         TabKind.File => "", // Page
+        TabKind.Preview => "\uE890", // View
         TabKind.GitChange => IsGitDiffTab ? "⇄" : "", // compare-arrows, or OpenFile
         _ => string.Empty,
     };
@@ -306,6 +334,7 @@ public sealed partial class TabViewModel : ObservableObject
         TabKind.Shell => "#FFF6E08C",
         TabKind.File => "#FF7FC4F0",
         TabKind.GitChange => "#FFF5808F",
+        TabKind.Preview => "#FF9BE3AF",
         _ => "#FFBCC6DA",
     };
 
@@ -382,6 +411,7 @@ public sealed partial class TabViewModel : ObservableObject
     public string AutomationDescription => Kind switch
     {
         TabKind.File => $"File tab: {Title}. {EditStateSuffix}",
+        TabKind.Preview => $"Preview tab: {Title}.",
         TabKind.GitChange => $"Git change tab: {Title}. {EditStateSuffix}",
         TabKind.Shell => HasEnded ? $"Terminal tab: {Title}. Ended {StatusSuffix}." : $"Terminal tab: {Title}. Running.",
         _ => HasEnded ? $"Session tab: {Title}. Ended {StatusSuffix}." : $"Session tab: {Title}. Running.{ActivitySuffix}",
@@ -564,6 +594,7 @@ public sealed partial class TabsViewModel : ObservableObject, IDisposable
                 TabKind.Session when !tab.HasEnded => new SavedTab(SavedTabKind.Session, tab.TabId, tab.Title, tab.WorkingDirectory),
                 TabKind.Shell when !tab.HasEnded => new SavedTab(SavedTabKind.Shell, tab.TabId, tab.Title, tab.WorkingDirectory),
                 TabKind.File => new SavedTab(SavedTabKind.File, tab.TabId, tab.Title, null),
+                TabKind.Preview => new SavedTab(SavedTabKind.Preview, tab.PreviewPath!, tab.Title, null),
                 _ => null,
             };
 
@@ -724,7 +755,7 @@ public sealed partial class TabsViewModel : ObservableObject, IDisposable
             // panel A's highlight), which all key off FocusedSessionId. Whatever session was last
             // focused stays focused. Panel A is told which file instead, so it can show the project
             // that hosts it.
-            FileTabActivated?.Invoke(value.TabId);
+            FileTabActivated?.Invoke(value.PreviewPath ?? value.TabId);
             TabActivated?.Invoke(value);
             LastAttach = ShowFileSafelyAsync(value);
             return;
@@ -735,7 +766,7 @@ public sealed partial class TabsViewModel : ObservableObject, IDisposable
         // fine: that resolver already falls back to panel A's own tree selection when the id does
         // not match anything, exactly the same graceful degradation an unmatched Session tabId
         // would hit if its transcript had not been scanned yet.
-        _selection.SetFocused(value.TabId);
+        Focus(value.TabId);
         HideFileViewer?.Invoke();
         TabActivated?.Invoke(value);
 
@@ -745,6 +776,54 @@ public sealed partial class TabsViewModel : ObservableObject, IDisposable
         }
 
         LastAttach = AttachSafelyAsync(value.TabId);
+    }
+
+    private void Focus(string sessionId)
+    {
+        _focusedSessionId = sessionId;
+        _selection.SetFocused(sessionId);
+    }
+
+    /// <summary>The session last focused through a tab; a file or preview tab leaves it as it was.</summary>
+    private string? _focusedSessionId;
+
+    /// <summary>
+    /// Opens a preview tab for <paramref name="filePath"/>, or finds the open one. The tab is brought to the
+    /// front only when that does not take the user away from something else: the request has no session (typed
+    /// by hand), or comes from the session being looked at - on its own tab or on one of the previews. Otherwise
+    /// it just appears in the strip.
+    /// </summary>
+    public TabViewModel OpenPreview(
+        string filePath, string? requestingSessionId = null, string? projectPath = null, bool placeNextToProject = true)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(filePath);
+
+        bool bringForward = string.IsNullOrEmpty(requestingSessionId)
+            || SelectedTab is null
+            || (SelectedTab.Kind is TabKind.Session or TabKind.Preview
+                && string.Equals(_focusedSessionId, requestingSessionId, StringComparison.OrdinalIgnoreCase));
+
+        var tab = Find(TabViewModel.PreviewTabId(filePath));
+        if (tab is null)
+        {
+            // Beside the tabs of the session that asked, else of the project holding the file.
+            var owner = requestingSessionId is null ? null : Find(requestingSessionId);
+            var project = owner?.ProjectPath ?? projectPath;
+            tab = TabViewModel.ForPreview(filePath);
+            tab.ProjectPath = project;
+            Tabs.Insert(placeNextToProject ? IndexAfterRelatedTabs(project) : Tabs.Count, tab);
+            OnPropertyChanged(nameof(IsEmpty));
+        }
+
+        var origin = string.IsNullOrEmpty(requestingSessionId) ? null : Find(requestingSessionId);
+        tab.OriginTabId = origin?.TabId ?? SelectedContextTabId() ?? tab.OriginTabId;
+
+        if (bringForward)
+        {
+            SelectedTab = tab;
+        }
+
+        return tab;
     }
 
     /// <summary>
@@ -902,14 +981,18 @@ public sealed partial class TabsViewModel : ObservableObject, IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(tabId);
 
+        var originTabId = SelectedContextTabId();
+
         var existing = Find(tabId);
         if (existing is not null)
         {
+            existing.OriginTabId = originTabId ?? existing.OriginTabId;
             SelectedTab = existing;
             return existing;
         }
 
         var tab = factory();
+        tab.OriginTabId = originTabId;
         Tabs.Insert(insertionIndex?.Invoke() ?? Tabs.Count, tab);
         OnPropertyChanged(nameof(IsEmpty));
         SelectedTab = tab;
@@ -1230,7 +1313,7 @@ public sealed partial class TabsViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            _selection.SetFocused(currentSessionId);
+            Focus(currentSessionId);
         });
     }
 
@@ -1379,10 +1462,45 @@ public sealed partial class TabsViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // Prefer the neighbour to the left (the usual tab-strip behaviour), then anything left.
+        // A file, diff or preview goes back to the session it belongs to. Otherwise the neighbour (the usual
+        // tab-strip behaviour).
         SelectedTab = Tabs.Count == 0
             ? null
-            : Tabs[Math.Min(index, Tabs.Count - 1)];
+            : (tab.HasPtySession ? null : FindContextTab(tab, index)) ?? Tabs[Math.Min(index, Tabs.Count - 1)];
+    }
+
+    /// <summary>The session or terminal the user is working in: the selected tab, or the one the selected file,
+    /// diff or preview was opened from.</summary>
+    private string? SelectedContextTabId() =>
+        SelectedTab is null ? null : SelectedTab.HasPtySession ? SelectedTab.TabId : SelectedTab.OriginTabId;
+
+    /// <summary>
+    /// The live session or terminal tab a closed file tab belongs to: the one it was opened from when that is in
+    /// the same project, else the project's nearest one (sessions first), else the one it was opened from.
+    /// </summary>
+    private TabViewModel? FindContextTab(TabViewModel closed, int closedIndex)
+    {
+        var origin = closed.OriginTabId is null ? null : Find(closed.OriginTabId);
+        if (origin is { HasEnded: true })
+        {
+            origin = null;
+        }
+
+        if (string.IsNullOrEmpty(closed.ProjectPath)
+            || (origin is not null && ProjectPaths.AreSame(origin.ProjectPath, closed.ProjectPath)))
+        {
+            return origin;
+        }
+
+        var nearest = Tabs
+            .Select((t, i) => (Tab: t, Index: i))
+            .Where(x => x.Tab.HasPtySession && !x.Tab.HasEnded && ProjectPaths.AreSame(x.Tab.ProjectPath, closed.ProjectPath))
+            .OrderBy(x => x.Tab.Kind == TabKind.Session ? 0 : 1)
+            .ThenBy(x => x.Index < closedIndex ? closedIndex - x.Index : Tabs.Count + x.Index)
+            .Select(x => x.Tab)
+            .FirstOrDefault();
+
+        return nearest ?? origin;
     }
 
     private TabViewModel? Find(string tabId) =>

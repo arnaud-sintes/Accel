@@ -17,6 +17,7 @@ public enum SavedTabKind
     Session,
     Shell,
     File,
+    Preview,
 }
 
 /// <summary>One tab to bring back. <see cref="Id"/> is the session id for a session, the full path for a

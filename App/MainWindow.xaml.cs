@@ -320,7 +320,14 @@ public partial class MainWindow : Window
 
             // A closed tab's edit buffer (unsaved text + undo history) must not outlive it - see
             // _fileEditBuffers and TabsViewModel.ReleaseFileTab.
-            tabs.ReleaseFileTab = EvictFileEditBuffer;
+            tabs.ReleaseFileTab = tab =>
+            {
+                EvictFileEditBuffer(tab);
+                if (tab.PreviewPath is { } shown && string.Equals(shown, Preview.CurrentPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    Preview.Clear();
+                }
+            };
 
             // T8: the close guard - see ConfirmCloseDirtyTabAsync's own remarks.
             tabs.ConfirmCloseDirtyTabAsync = ConfirmCloseDirtyTabAsync;
@@ -1718,7 +1725,7 @@ public partial class MainWindow : Window
                 RootsPanel.RevealRoot(tab.ProjectPath ?? tab.WorkingDirectory);
                 break;
             default:
-                RootsPanel.RevealRoot(tab.TabId); // file / git tabs: the tab id is the file's path
+                RootsPanel.RevealRoot(tab.PreviewPath ?? tab.TabId); // file / git tabs: the tab id is the file's path
                 break;
         }
     }
@@ -1812,8 +1819,15 @@ public partial class MainWindow : Window
     {
         SavedTabKind.Session => "session: " + (string.IsNullOrWhiteSpace(tab.Title) ? tab.Id : tab.Title),
         SavedTabKind.Shell => string.IsNullOrWhiteSpace(tab.Title) ? "terminal" : tab.Title,
+        SavedTabKind.Preview => "preview: " + Path.GetFileName(tab.Id),
         _ => "file: " + Path.GetFileName(tab.Id),
     };
+
+    /// <summary>Puts a saved preview tab back, under the same checks as a new request.</summary>
+    private TabViewModel? RestorePreview(string path) =>
+        Accel.Cli.PreviewFiles.TryValidate(path, out var full, out _)
+            ? Tabs?.OpenPreview(full, "restore", RootsPanel?.RootPathContaining(full), placeNextToProject: false)
+            : null;
 
     private void RestoreTabs(SavedTabSet saved)
     {
@@ -1833,6 +1847,7 @@ public partial class MainWindow : Window
                         StartResumedSession(tab.Id, tab.WorkingDirectory, tab.Title, fork: false, silent: true),
                     SavedTabKind.Shell when Directory.Exists(tab.WorkingDirectory) =>
                         CreateShellSessionCore(tab.WorkingDirectory!, placeNextToProject: false, silent: true),
+                    SavedTabKind.Preview when File.Exists(tab.Id) => RestorePreview(tab.Id),
                     SavedTabKind.File when File.Exists(tab.Id) =>
                         Tabs?.AddFileTab(tab.Id, RootsPanel?.RootPathContaining(tab.Id), placeNextToProject: false),
                     _ => null,
@@ -1964,6 +1979,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        // Images and PDFs have nothing to show as text.
+        if (Accel.Cli.PreviewFiles.IsPreviewOnly(node.Key))
+        {
+            OpenPreview(node.Key);
+            return;
+        }
+
         // Opens beside the tabs of the project the file belongs to (the root that contains it), not at the end.
         Tabs?.AddFileTab(node.Key, RootsPanel?.RootPathContaining(node.Key));
     }
@@ -1991,9 +2013,9 @@ public partial class MainWindow : Window
         }
 
         bool Matches(TabViewModel tab) => wasDirectory
-            ? tab.TabId.StartsWith(oldPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-              || tab.TabId.StartsWith(oldPath + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-            : string.Equals(tab.TabId, oldPath, StringComparison.OrdinalIgnoreCase);
+            ? (tab.PreviewPath ?? tab.TabId).StartsWith(oldPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+              || (tab.PreviewPath ?? tab.TabId).StartsWith(oldPath + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            : string.Equals(tab.PreviewPath ?? tab.TabId, oldPath, StringComparison.OrdinalIgnoreCase);
 
         foreach (var tab in Tabs.Tabs.Where(Matches).ToArray())
         {
@@ -2144,6 +2166,14 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task ShowFileTabAsync(TabViewModel tab)
     {
+        if (tab.PreviewPath is { } previewPath)
+        {
+            // Visible before the first ShowAsync: the browser cannot start inside a collapsed panel.
+            ShowPreviewPane();
+            await Preview.ShowAsync(previewPath).ConfigureAwait(true);
+            return;
+        }
+
         if (tab.IsGitDiffTab)
         {
             await ShowGitDiffTabAsync(tab).ConfigureAwait(true);
@@ -3191,6 +3221,7 @@ public partial class MainWindow : Window
         FileViewerHost.Visibility = Visibility.Collapsed;
         DiffViewerHost.Visibility = Visibility.Collapsed;
         MarkdownPreviewHost.Visibility = Visibility.Collapsed;
+        PreviewHost.Visibility = Visibility.Collapsed;
         Terminal.Visibility = Visibility.Visible;
     }
 
@@ -3200,6 +3231,7 @@ public partial class MainWindow : Window
         Terminal.Visibility = Visibility.Collapsed;
         DiffViewerHost.Visibility = Visibility.Collapsed;
         MarkdownPreviewHost.Visibility = Visibility.Collapsed;
+        PreviewHost.Visibility = Visibility.Collapsed;
         FileViewerHost.Visibility = Visibility.Visible;
     }
 
@@ -3211,6 +3243,7 @@ public partial class MainWindow : Window
         Terminal.Visibility = Visibility.Collapsed;
         FileViewerHost.Visibility = Visibility.Collapsed;
         MarkdownPreviewHost.Visibility = Visibility.Collapsed;
+        PreviewHost.Visibility = Visibility.Collapsed;
         DiffViewerHost.Visibility = Visibility.Visible;
     }
 
@@ -3223,8 +3256,48 @@ public partial class MainWindow : Window
         Terminal.Visibility = Visibility.Collapsed;
         FileViewerHost.Visibility = Visibility.Collapsed;
         DiffViewerHost.Visibility = Visibility.Collapsed;
+        PreviewHost.Visibility = Visibility.Collapsed;
         MarkdownPreviewHost.Visibility = Visibility.Visible;
     }
+
+    /// <summary>See <see cref="ShowTerminalPane"/>'s remarks.</summary>
+    private void ShowPreviewPane()
+    {
+        CaptureFileEditorViewState();
+        Terminal.Visibility = Visibility.Collapsed;
+        FileViewerHost.Visibility = Visibility.Collapsed;
+        DiffViewerHost.Visibility = Visibility.Collapsed;
+        MarkdownPreviewHost.Visibility = Visibility.Collapsed;
+        PreviewHost.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Opens a preview tab for a file - <c>accel open</c>, or the FILES panel.</summary>
+    public void OpenPreview(string path, string? sessionId = null) =>
+        Tabs?.OpenPreview(path, sessionId, RootsPanel?.RootPathContaining(path));
+
+    private void OpenPreviewMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (MenuFilePath(sender) is { } path)
+        {
+            OpenPreview(path);
+        }
+    }
+
+    private void OpenWithDefaultAppMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (MenuFilePath(sender) is { } path && Accel.App.Services.ExternalOpen.Open(path) is { } problem)
+        {
+            AccelMessageDialog.ShowMessage(this, $"Could not open this file:\n{path}\n\n{problem}", "Open with default app", AccelDialogIcon.Warning);
+        }
+    }
+
+    /// <summary>The file of the FILES or GIT row whose context menu was used.</summary>
+    private static string? MenuFilePath(object sender) => (sender as FrameworkElement)?.DataContext switch
+    {
+        FilesPanelNodeViewModel node => node.Key,
+        GitPanelEntryViewModel entry => entry.FullPath,
+        _ => null,
+    };
 
     /// <summary>
     /// The find bar belonging to whichever of panel D's document panes is currently up, or
