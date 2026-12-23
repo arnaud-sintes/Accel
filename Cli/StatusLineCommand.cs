@@ -23,6 +23,12 @@ public sealed class StatusLineCommandOptions
     /// <summary>Payload source. Null = the process's real stdin.</summary>
     public Stream? Input { get; init; }
 
+    /// <summary>False when no Accel is listening: the line is still printed, only nothing is sent.</summary>
+    public bool SendToAccel { get; init; } = true;
+
+    /// <summary>The running Accel's secret, sent with the payload.</summary>
+    public string? Token { get; init; }
+
     /// <summary>Where the status bar text goes. Null = the process's real stdout.</summary>
     public Stream? Output { get; init; }
 
@@ -69,7 +75,15 @@ public static class StatusLineCommand
 
     /// <summary>Convenience entry point for the CLI: real stdin/stdout, default budgets.</summary>
     public static Task<int> RunAsync(int port, IStatusLineChainStore? chainStore, CancellationToken cancellationToken = default) =>
-        RunAsync(new StatusLineCommandOptions { Port = port, ChainStore = chainStore }, cancellationToken);
+        RunAsync(
+            new StatusLineCommandOptions
+            {
+                Port = port,
+                ChainStore = chainStore,
+                SendToAccel = ServerPresence.IsRunning(port),
+                Token = PreviewEndpoint.TryLoad(PreviewEndpoint.PathForPort(port))?.Token,
+            },
+            cancellationToken);
 
     /// <summary>
     /// Runs the status-line passthrough. <b>Always returns 0</b> and always writes non-empty
@@ -92,7 +106,7 @@ public static class StatusLineCommand
 
             // 2. Fire-and-forget the POST. Deliberately not awaited anywhere before stdout is
             //    written — a dead/hung server must never delay or blank the status bar.
-            postTask = SpawnPost(options.Port, payload);
+            postTask = options.SendToAccel ? SpawnPost(options.Port, options.Token, payload) : null;
 
             // 3. Re-invoke the captured original status line, if there was one.
             output = await RunChainedAsync(options, payload, cancellationToken).ConfigureAwait(false);
@@ -169,7 +183,7 @@ public static class StatusLineCommand
     /// can optionally give it a bounded grace period *after* stdout is flushed — it is never a
     /// precondition of producing output.
     /// </summary>
-    private static Task? SpawnPost(int port, byte[] payload)
+    private static Task? SpawnPost(int port, string? token, byte[] payload)
     {
         if (payload.Length == 0)
         {
@@ -195,6 +209,10 @@ public static class StatusLineCommand
                         request.Headers.TryAddWithoutValidation(
                             HookEntry.MarkerHeaderPrefix.TrimEnd(':'),
                             "StatusLine");
+                        if (token is not null)
+                        {
+                            request.Headers.Add(PreviewEndpoint.TokenHeader, token);
+                        }
 
                         using var response = await Http
                             .SendAsync(request, HttpCompletionOption.ResponseHeadersRead)

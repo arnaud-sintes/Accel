@@ -120,7 +120,17 @@ switch (parsed.Verb)
         return await NotifyCommand.RunAsync(parsed.Port, parsed.Route ?? string.Empty);
 
     case Verb.Doctor:
-        return DoctorCommand.Run(Console.Out);
+        {
+            int result = DoctorCommand.Run(Console.Out);
+            var claude = DoctorCommand.ResolveClaude(
+                Environment.GetEnvironmentVariable("PATH") ?? string.Empty, File.Exists);
+            if (claude is { Kind: ClaudeResolutionKind.NativeExe, Path: { } claudePath })
+            {
+                StatusDriftCheck.Run(Console.Out, claudePath);
+            }
+
+            return result;
+        }
 
     case Verb.Open:
         return await OpenCommand.RunAsync(parsed.FilePath);
@@ -164,12 +174,16 @@ static async Task<int> RunCombinedAsync(int port, string? dumpRawDir, bool verbo
     try
     {
         previewEndpoint.Save(PreviewEndpoint.DefaultPath());
+        previewEndpoint.Save(PreviewEndpoint.PathForPort(port));
         server.Preview.Token = previewEndpoint.Token;
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
     {
         Console.Error.WriteLine($"Preview requests are unavailable: {ex.Message}");
     }
+
+    // Last: from here on the hook commands send their events, with the secret just written.
+    using var presence = ServerPresence.Hold(port);
     if (dumpRawDir is not null)
     {
         Console.WriteLine($"Raw payload capture enabled -> {dumpRawDir}");

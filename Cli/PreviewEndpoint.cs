@@ -20,6 +20,13 @@ public sealed record PreviewEndpoint(int Port, string Token)
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "accel-preview.json");
 
+    /// <summary>The same secret, filed by port for the hook commands, so that a second Accel on another port does
+    /// not take the first one's events away.</summary>
+    public static string PathForPort(int port) =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude",
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"accel-endpoint-{port}.json"));
+
     public static PreviewEndpoint Create(int port) =>
         new(port, Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
 

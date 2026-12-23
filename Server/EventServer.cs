@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 using Accel.Metrics;
 using Microsoft.AspNetCore.Builder;
@@ -122,8 +123,9 @@ public class EventServer
         RootsTreeBuilder effectiveRootsTree = rootsTree ?? new RootsTreeBuilder();
         PtyRouteRegistry effectivePtySessions = ptySessions ?? new PtyRouteRegistry();
 
-        MapRoutes(app, capture, effectiveState, effectiveRoots, effectiveRootsTree, projectsDirOverride, effectivePtySessions, verbose);
-        PreviewRoutes.Map(app, preview ?? new PreviewGate());
+        PreviewGate gate = preview ?? new PreviewGate();
+        MapRoutes(app, capture, effectiveState, effectiveRoots, effectiveRootsTree, projectsDirOverride, effectivePtySessions, gate, verbose);
+        PreviewRoutes.Map(app, gate);
 
         return app;
     }
@@ -146,16 +148,17 @@ public class EventServer
         RootsTreeBuilder rootsTree,
         string? projectsDirOverride,
         PtyRouteRegistry ptySessions,
+        PreviewGate gate,
         bool verbose = false)
     {
-        app.MapPost("/events/session-start", ctx => HandleEventAsync(ctx, "SessionStart", capture, state, verbose));
-        app.MapPost("/events/session-end", ctx => HandleEventAsync(ctx, "SessionEnd", capture, state, verbose));
-        app.MapPost("/events/subagent-start", ctx => HandleEventAsync(ctx, "SubagentStart", capture, state, verbose));
-        app.MapPost("/events/subagent-stop", ctx => HandleEventAsync(ctx, "SubagentStop", capture, state, verbose));
-        app.MapPost("/events/post-tool-use", ctx => HandleEventAsync(ctx, "PostToolUse", capture, state, verbose));
-        app.MapPost("/events/stop", ctx => HandleEventAsync(ctx, "Stop", capture, state, verbose));
-        app.MapPost("/events/status-line", ctx => HandleStatusLineAsync(ctx, capture, state));
-        app.MapPost("/events/subagent-status-line", ctx => HandleSubagentStatusLineAsync(ctx, capture, state));
+        MapEvent(app, gate, "/events/session-start", body => HandleEvent(body, "SessionStart", capture, state, verbose));
+        MapEvent(app, gate, "/events/session-end", body => HandleEvent(body, "SessionEnd", capture, state, verbose));
+        MapEvent(app, gate, "/events/subagent-start", body => HandleEvent(body, "SubagentStart", capture, state, verbose));
+        MapEvent(app, gate, "/events/subagent-stop", body => HandleEvent(body, "SubagentStop", capture, state, verbose));
+        MapEvent(app, gate, "/events/post-tool-use", body => HandleEvent(body, "PostToolUse", capture, state, verbose));
+        MapEvent(app, gate, "/events/stop", body => HandleEvent(body, "Stop", capture, state, verbose));
+        MapEvent(app, gate, "/events/status-line", body => HandleStatusLine(body, capture, state));
+        MapEvent(app, gate, "/events/subagent-status-line", body => HandleSubagentStatusLine(body, capture, state));
 
         // Phase 3d: read-only aggregation routes over the same shared SessionState.
         StateQueryRoutes.Map(app, state);
@@ -172,13 +175,52 @@ public class EventServer
         PtyRoutes.Map(app, ptySessions);
     }
 
+    /// <summary>
+    /// An event route. It takes only Accel's own hook commands: no browser (an <c>Origin</c> header), the
+    /// secret made at this start (once <see cref="PreviewGate.Token"/> is set, which the headless and test
+    /// servers never do), and a <c>session_id</c> that is safe to use as a name.
+    /// </summary>
+    private static void MapEvent(WebApplication app, PreviewGate gate, string route, Action<string> handle) =>
+        app.MapPost(route, async ctx =>
+        {
+            if (ctx.Request.Headers.ContainsKey("Origin")
+                || (gate.Token is { } token && !PreviewRoutes.IsAuthorized(ctx.Request, token)))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+
+            string body = await ReadBodyAsync(ctx.Request);
+            if (!HasSafeSessionId(body))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+
+            handle(body);
+            ctx.Response.StatusCode = StatusCodes.Status204NoContent;
+        });
+
+    // A payload without a session_id, or that is not JSON at all, stays for the handlers to ignore.
+    private static bool HasSafeSessionId(string body)
+    {
+        try
+        {
+            string id = SessionIdOf(body);
+            return id.Length <= 128 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return true;
+        }
+    }
+
     // Every route: read raw body, best-effort parse, hand off to EventPrinter, always 204.
     // Hook processes (and this project's own curl/statusline callers) never look at the
     // response body, and per project.md, hook processes must never see anything that
     // could be misparsed as a hook control object - so we never throw, never write a body.
-    private static async Task HandleEventAsync(HttpContext ctx, string eventName, RawPayloadCapture? capture, SessionState state, bool verbose = false)
+    private static void HandleEvent(string body, string eventName, RawPayloadCapture? capture, SessionState state, bool verbose)
     {
-        string body = await ReadBodyAsync(ctx.Request);
         if (verbose)
         {
             SafePrint(() => EventPrinter.PrintEvent(eventName, body));
@@ -216,8 +258,6 @@ public class EventServer
             // same best-effort contract as the SubagentStop handling above.
             SafePrint(() => MarkSessionWaitingFromPayload(body, state));
         }
-
-        ctx.Response.StatusCode = StatusCodes.Status204NoContent;
     }
 
     private static string SessionIdOf(string rawBody)
@@ -275,28 +315,23 @@ public class EventServer
         }
     }
 
-    private static async Task HandleStatusLineAsync(HttpContext ctx, RawPayloadCapture? capture, SessionState state)
+    private static void HandleStatusLine(string body, RawPayloadCapture? capture, SessionState state)
     {
-        string body = await ReadBodyAsync(ctx.Request);
         capture?.TryWrite("StatusLine", body);
         SafePrint(() => MetricsPipeline.HandleStatusLine(body, state));
-        ctx.Response.StatusCode = StatusCodes.Status204NoContent;
     }
 
     // Phase 3c: the subagentStatusLine payload has a richer shape (a `tasks` array, each
     // entry optionally carrying model/effort/contextWindowSize/tokenCount/tokenSamples/cwd)
     // than the generic hook events, so it gets its own printer entry point rather than the
     // generic PrintEvent used by HandleEventAsync. Same tolerant-always-204 contract.
-    private static async Task HandleSubagentStatusLineAsync(HttpContext ctx, RawPayloadCapture? capture, SessionState state)
+    private static void HandleSubagentStatusLine(string body, RawPayloadCapture? capture, SessionState state)
     {
-        string body = await ReadBodyAsync(ctx.Request);
         capture?.TryWrite("SubagentStatusLine", body);
 
         // Phase 3d: upsert Live agent records from `tasks[]` and reconcile staleness -
         // see MetricsPipeline.HandleSubagentStatusLine for the full contract.
         SafePrint(() => MetricsPipeline.HandleSubagentStatusLine(body, state));
-
-        ctx.Response.StatusCode = StatusCodes.Status204NoContent;
     }
 
     private static void SafePrint(Action print)

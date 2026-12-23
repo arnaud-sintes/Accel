@@ -644,6 +644,13 @@ and guarantees they don't outlive the app even across crashes.
     re-probed, so a refresh is one enumeration per opened folder and no I/O at all for the rest —
     measured at ~8ms with 31 folders open, against the hundreds of extra directory handles per refresh
     the probing version cost.
+- **Event routes and hook commands.** The server holds a named mutex per port (`Cli.ServerPresence`) once it
+  listens; `notify` and the two status-line commands send nothing when it is absent (the status line is still
+  printed). `/events/*` refuses any `Origin`, a `session_id` that is not a plain name, and, in the running app, a
+  request without the secret of this start (`~/.claude/accel-endpoint-<port>.json`, sent as `X-Accel-Token`).
+- **`Orchestration.SessionStatusMonitor`** follows `~/.claude/sessions/<pid>.json` (watcher plus a 2 s poll) and
+  knows `busy`, `idle`, `shell` and `waiting` (with `waitingFor`); anything else is unknown, never idle.
+  `TelemetryFeed` rebuilds on its changes. `accel doctor` compares the files with `claude agents --json`.
 - **Reading git** (`Cli.GitStatusBuilder`) runs unattended, so it takes no optional lock and runs neither the
   repository's hooks nor its `core.fsmonitor` command; status is read as `--porcelain=v1 -z` (names as on
   disk) and all output as UTF-8. Actions the user asks for (`GitActionsService`) keep the repository's hooks.

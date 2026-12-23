@@ -67,7 +67,7 @@ public static class PreviewRoutes
         ctx.Response.StatusCode = StatusCodes.Status204NoContent;
     }
 
-    private static bool IsAuthorized(HttpRequest request, string? token) =>
+    internal static bool IsAuthorized(HttpRequest request, string? token) =>
         !string.IsNullOrEmpty(token)
         && CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(request.Headers[PreviewEndpoint.TokenHeader].ToString()),

@@ -19,6 +19,7 @@ using System.Text.Json;
 /// <see cref="ClaudeSessionStatusFile.StatusBusy"/>), if present.</param>
 /// <param name="UpdatedAt">The file's own <c>updatedAt</c> epoch-millis field, if present.</param>
 /// <param name="StartedAt">When the process started, epoch millis, if present.</param>
+/// <param name="WaitingFor">Why the status is <see cref="ClaudeSessionStatusFile.StatusWaiting"/>, if present.</param>
 public sealed record ClaudeSessionStatusSnapshot(
     int Pid,
     string? SessionId,
@@ -26,7 +27,8 @@ public sealed record ClaudeSessionStatusSnapshot(
     string? NameSource,
     string? Status,
     long? UpdatedAt,
-    long? StartedAt = null);
+    long? StartedAt = null,
+    string? WaitingFor = null);
 
 /// <summary>
 /// Tolerant reader for <c>~/.claude/sessions/&lt;pid&gt;.json</c>. Matches this codebase's established
@@ -49,6 +51,9 @@ public static class ClaudeSessionStatusFile
 
     /// <summary>No turn is running, but a background command still is.</summary>
     public const string StatusShell = "shell";
+
+    /// <summary>Stopped on a question to the user, such as a permission prompt.</summary>
+    public const string StatusWaiting = "waiting";
 
     /// <summary>
     /// Every status file of a process that is still running, by session id; the newest wins when two claim one
@@ -86,7 +91,7 @@ public static class ClaudeSessionStatusFile
         return result;
     }
 
-    private static bool IsProcessRunning(int pid)
+    internal static bool IsProcessRunning(int pid)
     {
         try
         {
@@ -147,7 +152,8 @@ public static class ClaudeSessionStatusFile
                 GetString(root, "nameSource"),
                 GetString(root, "status"),
                 GetLong(root, "updatedAt"),
-                GetLong(root, "startedAt"));
+                GetLong(root, "startedAt"),
+                GetString(root, "waitingFor"));
         }
         catch
         {

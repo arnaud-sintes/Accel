@@ -2,14 +2,14 @@
 
 The single place for what is planned next and in which order. Update it as work lands: tick the boxes, record decisions, move finished items to **Done**.
 
-Status: **item 6 (0.7.20) and step A (0.7.21) are built; items 1 to 5 and step B is not started.** Items 1 to 5 were designed independently by three agents (Fable 5.2, Opus 5.6, Sonnet 5.6) against 0.7.17 and Claude Code 2.1.357, then merged here; item 6 was designed afterwards without that review. Tags: **[T]** tested in isolation by at least one agent (throwaway repositories, Claude Code against a fake API), **[D]** official documentation, **[?]** not verified. Accel itself was never run for these tests.
+Status: **item 6 (0.7.20) and step A (0.7.21) are built; items 1 to 5 and step B (B1–B3) is built in 0.7.22.** Items 1 to 5 were designed independently by three agents (Fable 5.2, Opus 5.6, Sonnet 5.6) against 0.7.17 and Claude Code 2.1.357, then merged here; item 6 was designed afterwards without that review. Tags: **[T]** tested in isolation by at least one agent (throwaway repositories, Claude Code against a fake API), **[D]** official documentation, **[?]** not verified. Accel itself was never run for these tests.
 
 ## Execution order
 
 | Step | What | Size | Needs |
 |---|---|---|---|
 | A | ~~[Fix bugs the features would stand on](#a-fix-first)~~ done in 0.7.21, not published yet | S | — |
-| B | [Trustworthy events and session status](#b-shared-foundations) (B1–B3) | M | A |
+| B | ~~[Trustworthy events and session status](#b-shared-foundations) (B1–B3)~~ done in 0.7.22, not published yet | M | A |
 | C | ~~[Shells count as activity](#6-running-shells-and-background-tasks)~~ done in 0.7.20, ahead of B3 | S | — |
 | D | [Needs-you inbox](#2-needs-you-inbox) | M | B |
 | E | [Turn record, segmented switch](#b-shared-foundations) (B4, B6) | M | B |
@@ -47,13 +47,13 @@ Present in 0.7.17, fixed in 0.7.21 (`tests/accel.Tests/FixFirstTests.cs`, each t
 
 ## B. Shared foundations
 
-**B1. Don't stall Claude Code when Accel is closed.** A closed local port takes about 2 s to refuse on Windows [T], paid by every synchronous hook today. Accel holds a named mutex; `notify` and the status-line commands exit at once when it is absent.
-*Done when:* with Accel closed, `notify` returns in under 100 ms and opens no connection.
+**B1. Don't stall Claude Code when Accel is closed.** *(done)* A closed local port takes about 2 s to refuse on Windows [T]. Accel holds a named mutex per port; `notify` and the status-line commands send nothing when it is absent. The status line is still printed. Side effect: a newer hook command next to an older running Accel drops its events.
+*Done when:* with Accel closed, `notify` returns in under 100 ms and opens no connection. *Measured on 0.7.22: no connection, about 150 ms (mostly the program starting) against 2.16 s before.*
 
-**B2. Authenticate events.** `/events/*` accepts any local POST, including one from a web page. `notify` sends the per-start token `accel open` already uses; the server refuses a bad token or any `Origin`, caps the body, and requires `session_id` to be a GUID. Before any git or command, `cwd` must lie in a configured root or one of its lanes.
+**B2. Authenticate events.** *(done)* The hook commands send the per-start token, filed by port; the server refuses a bad token, any `Origin` and a `session_id` that is not a plain name (Kestrel already caps the body at 30 MB). **Still to do, with the first feature that runs git or a command from an event:** `cwd` must lie in a configured root or one of its lanes.
 *Done when:* a forged POST gets 403 and changes nothing; live sessions still report.
 
-**B3. Session status monitor.** `~/.claude/sessions/<pid>.json` reports `busy`, `idle`, `shell`, and `waiting` with a `waitingFor` reason, and changes at once [T]. New `Orchestration/SessionStatusMonitor.cs`: file watcher plus a 2 s poll, dead processes ignored, unknown values never read as idle. The file is not a documented interface; `claude agents --json` is [D], so use it in `accel doctor` to detect drift, and as the fallback.
+**B3. Session status monitor.** *(done; nothing shows `waiting` until step D. Not done: `claude agents --json` as a live fallback, it is only the `doctor` check)* `~/.claude/sessions/<pid>.json` reports `busy`, `idle`, `shell`, and `waiting` with a `waitingFor` reason, and changes at once [T]. New `Orchestration/SessionStatusMonitor.cs`: file watcher plus a 2 s poll, dead processes ignored, unknown values never read as idle. The file is not a documented interface; `claude agents --json` is [D], so use it in `accel doctor` to detect drift, and as the fallback.
 *Done when:* torn, stale and unknown files are covered by tests, and a live permission prompt is seen within 1 s.
 
 **B4. Hooks and turn record.**
@@ -315,6 +315,8 @@ Still open:
 
 ## Done
 
+- **Step B, events and status** (0.7.22): no 2 s stall with Accel closed, event routes only take Accel's own
+  hook commands, and a session status monitor that knows `waiting`.
 - **Step A, five bugs** (0.7.21): the status line keeps the waiting and ended marks, accented characters
   survive hooks, diffs and commit messages, a conflicted pull reads as a conflict, and background git reads
   take no lock and run nothing from the repository.
