@@ -3039,7 +3039,7 @@ public partial class MainWindow : Window
         }
 
         string bodyHtml = Controls.MarkdownPreviewView.RenderMarkdown(content);
-        await MarkdownPreview.RenderAsync(bodyHtml).ConfigureAwait(true);
+        await MarkdownPreview.RenderAsync(bodyHtml, tab.TabId, tab.ProjectPath).ConfigureAwait(true);
     }
 
     /// <summary>

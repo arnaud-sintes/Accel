@@ -222,3 +222,37 @@ public sealed class PreviewTabTests
         Assert.Same(preview, tabs.SelectedTab);
     }
 }
+
+public sealed class MarkdownPreviewImageTests
+{
+    [Fact]
+    public void ADocumentInsideItsProject_IsServedFromTheProject()
+    {
+        var project = Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar);
+
+        var (root, relative) = Accel.App.Controls.MarkdownPreviewView.SplitForHost(Path.Combine(project, "my docs"), project);
+
+        Assert.Equal(project, root);
+        Assert.Equal("my%20docs/", relative);
+    }
+
+    [Fact]
+    public void ADocumentOutsideTheProject_IsServedFromItsOwnFolder()
+    {
+        var project = Path.Combine(Path.GetTempPath(), "some-project");
+        Directory.CreateDirectory(project);
+        var folder = Path.GetTempPath();
+
+        var (root, relative) = Accel.App.Controls.MarkdownPreviewView.SplitForHost(folder, project);
+
+        Assert.Equal(folder, root);
+        Assert.Equal(string.Empty, relative);
+    }
+
+    [Fact]
+    public void TheBaseUrl_IsOnlyAddedWhenThereIsOne()
+    {
+        Assert.DoesNotContain("<base", Accel.App.Controls.MarkdownPreviewView.BuildHtmlDocument("x"));
+        Assert.Contains("<base href=\"https://accel-doc-1/\"", Accel.App.Controls.MarkdownPreviewView.BuildHtmlDocument("x", "https://accel-doc-1/"));
+    }
+}

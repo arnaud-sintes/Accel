@@ -1,6 +1,8 @@
 namespace Accel.App.Controls;
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
@@ -11,10 +13,10 @@ using Microsoft.Web.WebView2.Core;
 /// WebView2-hosted, read-only rendered-HTML preview for the FILE/GIT panel markdown toggle (see
 /// <c>TabViewModel.IsMarkdown</c>/<c>IsPreviewMode</c> and
 /// <c>MainWindow.ShowMarkdownPreviewAsync</c>, its only caller). Deliberately much smaller than
-/// <see cref="TerminalView"/>: no PTY to attach, no JS to vendor, no
-/// <c>SetVirtualHostNameToFolderMapping</c> - <see cref="RenderAsync"/> wraps the already-rendered
-/// markdown body HTML (produced by Markdig) in a small inline-styled shell and pushes it straight
-/// in via <c>NavigateToString</c>, entirely in-memory.
+/// <see cref="TerminalView"/>: no PTY to attach, no JS to vendor - <see cref="RenderAsync"/> wraps the
+/// already-rendered markdown body HTML (produced by Markdig) in a small inline-styled shell and pushes it
+/// straight in via <c>NavigateToString</c>. Images with relative paths are read through a virtual host
+/// mapped to the document's project (or own) folder. Scripts are off: a README may carry raw HTML.
 ///
 /// <para><b>Own user-data folder.</b> Kept separate from <see cref="TerminalView.WebView2UserDataFolder"/>
 /// so this control's <c>CoreWebView2Environment</c> never contends with the terminal's - both are
@@ -24,7 +26,13 @@ using Microsoft.Web.WebView2.Core;
 /// </summary>
 public partial class MarkdownPreviewView : UserControl, IDisposable
 {
+    private const string HostPrefix = "accel-doc-";
+
     private Task? _initialization;
+
+    // One host name per folder, so two projects' "images/logo.png" never share a cache entry.
+    private readonly Dictionary<string, string> _mappedHosts = new(StringComparer.OrdinalIgnoreCase);
+    private string? _baseUrl;
 
     public MarkdownPreviewView()
     {
@@ -65,8 +73,14 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
         var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: userDataFolder);
         await Browser.EnsureCoreWebView2Async(environment);
 
+        // A rendered document needs no script, and must not run one now that it can reach local files.
+        // ExecuteScriptAsync from this class still works.
+        Browser.CoreWebView2.Settings.IsScriptEnabled = false;
+
         // Re-subscribed on every (re-)initialization - see OnProcessFailed.
         Browser.CoreWebView2.ProcessFailed += OnProcessFailed;
+        Browser.CoreWebView2.NavigationStarting += OnNavigationStarting;
+        _mappedHosts.Clear();
     }
 
     /// <summary>
@@ -92,7 +106,11 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
     // paragraphs), no task lists, strikethrough, footnotes or autolinks. The advanced set is what
     // GitHub-flavoured README/doc files are written against.
     private static readonly Markdig.MarkdownPipeline Pipeline =
-        Markdig.MarkdownExtensions.UseAdvancedExtensions(new Markdig.MarkdownPipelineBuilder()).Build();
+        Markdig.MarkdownExtensions.UseAdvancedExtensions(
+            // GitHub's heading ids, so a document's own "#section" links land. Must come first to win.
+            Markdig.MarkdownExtensions.UseAutoIdentifiers(
+                new Markdig.MarkdownPipelineBuilder(),
+                Markdig.Extensions.AutoIdentifiers.AutoIdentifierOptions.GitHub)).Build();
 
     /// <summary>Renders markdown source to the body HTML <see cref="RenderAsync"/> expects.</summary>
     public static string RenderMarkdown(string markdown) => Markdig.Markdown.ToHtml(markdown, Pipeline);
@@ -103,11 +121,74 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
     /// palette, and navigates the preview to it. Awaits <see cref="Initialization"/> first, same
     /// posture as <see cref="TerminalView.AttachPtyAsync"/>.
     /// </summary>
-    public async Task RenderAsync(string bodyHtml)
+    public async Task RenderAsync(string bodyHtml, string? documentPath = null, string? projectPath = null)
     {
         ArgumentNullException.ThrowIfNull(bodyHtml);
         await Initialization;
-        Browser.CoreWebView2.NavigateToString(BuildHtmlDocument(bodyHtml));
+        _baseUrl = MapDocumentFolder(documentPath, projectPath);
+        Browser.CoreWebView2.NavigateToString(BuildHtmlDocument(bodyHtml, _baseUrl));
+    }
+
+    /// <summary>
+    /// Maps the folder the document may load images from - its project when it is inside one, so that
+    /// <c>../images/x.png</c> works, else its own folder - and returns the URL relative paths resolve against.
+    /// </summary>
+    private string? MapDocumentFolder(string? documentPath, string? projectPath)
+    {
+        var folder = Path.GetDirectoryName(documentPath);
+        if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+        {
+            return null;
+        }
+
+        var (root, relative) = SplitForHost(folder, projectPath);
+        if (!_mappedHosts.TryGetValue(root, out var host))
+        {
+            host = HostPrefix + (_mappedHosts.Count + 1);
+            // DenyCors: images load, but nothing can read a file's content from the page.
+            Browser.CoreWebView2.SetVirtualHostNameToFolderMapping(host, root, CoreWebView2HostResourceAccessKind.DenyCors);
+            _mappedHosts[root] = host;
+        }
+
+        return $"https://{host}/{relative}";
+    }
+
+    /// <summary>The folder to map and the document folder's URL path below it (empty, or ending in "/").</summary>
+    internal static (string Root, string Relative) SplitForHost(string folder, string? projectPath)
+    {
+        if (!string.IsNullOrEmpty(projectPath) && Directory.Exists(projectPath))
+        {
+            var relative = Path.GetRelativePath(projectPath, folder);
+            if (relative == ".")
+            {
+                return (projectPath, string.Empty);
+            }
+
+            if (!Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar))
+            {
+                var segments = relative.Split(Path.DirectorySeparatorChar).Select(Uri.EscapeDataString);
+                return (projectPath, string.Join('/', segments) + "/");
+            }
+        }
+
+        return (folder, string.Empty);
+    }
+
+    /// <summary>With a base URL, "#section" and relative links point at the virtual host: scroll for the first,
+    /// stay on the page for the others (there is nothing to render them with).</summary>
+    private async void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    {
+        if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) || !uri.Host.StartsWith(HostPrefix, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        if (uri.Fragment.Length > 1 && _baseUrl is not null && uri.GetLeftPart(UriPartial.Path) == new Uri(_baseUrl).GetLeftPart(UriPartial.Path))
+        {
+            var id = System.Text.Json.JsonSerializer.Serialize(Uri.UnescapeDataString(uri.Fragment[1..]));
+            await Browser.CoreWebView2.ExecuteScriptAsync($"document.getElementById({id})?.scrollIntoView()");
+        }
     }
 
     /// <summary>
@@ -118,7 +199,7 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
     /// literal string (not a separate vendored asset) since there is nothing here worth vendoring -
     /// nowhere near the size/complexity of xterm.js.
     /// </summary>
-    internal static string BuildHtmlDocument(string bodyHtml)
+    internal static string BuildHtmlDocument(string bodyHtml, string? baseUrl = null)
     {
         // A plain (non-interpolated) raw string literal: the CSS below is dense with brace pairs,
         // which a $"""...""" interpolated raw string would force escaping to disambiguate from
@@ -129,6 +210,7 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
             <html>
             <head>
             <meta charset="utf-8" />
+            __ACCEL_BASE__
             <style>
                 body {
                     background: #000000;
@@ -161,7 +243,10 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
             </html>
             """;
 
-        return shell.Replace("__ACCEL_MARKDOWN_BODY__", bodyHtml);
+        // The base first: the body is the document's own text and may contain the other placeholder.
+        return shell
+            .Replace("__ACCEL_BASE__", baseUrl is null ? string.Empty : $"<base href=\"{System.Net.WebUtility.HtmlEncode(baseUrl)}\" />")
+            .Replace("__ACCEL_MARKDOWN_BODY__", bodyHtml);
     }
 
     /// <summary><c>%USERPROFILE%\.claude\accel-webview2-preview\</c> - see the class doc for why this
