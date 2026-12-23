@@ -108,6 +108,30 @@ public sealed class AttentionTests
     }
 
     [Fact]
+    public void Notifies_OncePerNeed_OnlyInTheBackground_AndNotForWhatWasSeen()
+    {
+        var notifier = new AttentionNotifier();
+        InboxItem Item(string id) => new(id, id.ToUpperInvariant(), AttentionKind.Blocked, "Permission", "npm test", "1 min");
+        var a = Candidate("a", AttentionKind.Blocked, 1);
+        var b = Candidate("b", AttentionKind.Blocked, 1, focused: true);
+
+        // In front: "a" is listed in the chip and "b" is on screen, so neither is news after leaving.
+        Assert.Null(notifier.Next(new[] { a, b }, new[] { Item("a") }, windowActive: true));
+        Assert.Null(notifier.Next(new[] { a, b }, new[] { Item("a"), Item("b") }, windowActive: false));
+
+        var c = Candidate("c", AttentionKind.Blocked, 0);
+        Assert.Equal(
+            new AttentionNotification("c", "C", "Permission: npm test"),
+            notifier.Next(new[] { a, c }, new[] { Item("a"), Item("c") }, windowActive: false));
+        Assert.Null(notifier.Next(new[] { a, c }, new[] { Item("a"), Item("c") }, windowActive: false));
+
+        // Answered, then asking again - together with another one, as a summary.
+        notifier.Next(Array.Empty<InboxCandidate>(), Array.Empty<InboxItem>(), windowActive: false);
+        var both = notifier.Next(new[] { a, c }, new[] { Item("a"), Item("c") }, windowActive: false);
+        Assert.Equal(("a", "2 sessions need you", "A, C"), (both!.SessionId, both.Title, both.Body));
+    }
+
+    [Fact]
     public void Panel_MarksTheNeed_AndViewingNeverClearsAPrompt()
     {
         const string root = @"C:\projects";

@@ -48,6 +48,8 @@ Add the folders you work in with **Add root**. Accel lists every Claude Code ses
 
 When a session waits for you, a chip such as **2 need you** appears in the title bar. Its list shows each one, oldest first, with the command or question, or the first words of the answer. Click a row to open its tab, or press `Ctrl+Shift+A` to go to the next one.
 
+While Accel is in the background, a Windows notification tells you once about each one; clicking it brings Accel forward on that session.
+
 The session you are looking at is left out. Viewing a finished or failed session clears it; a permission prompt or question stays until you answer it.
 
 ## Work in the terminal

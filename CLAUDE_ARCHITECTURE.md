@@ -656,7 +656,9 @@ and guarantees they don't outlive the app even across crashes.
   `SessionState`'s notes, fed by the `PermissionRequest`, `Stop` and `StopFailure` hooks; a request older than the
   wait is ignored. It reaches the UI through both tree DTOs. Only *finished* and *failed* are cleared by viewing.
   `AttentionInboxViewModel` adds the 1.5 s delay and leaves out the session in view; `AttentionInboxView` sits in the
-  title bar. `Ctrl+Shift+A` is handled by the window and, inside the terminal, by `terminal.js`; the preview and
+  title bar. `AttentionNotifier` (pure) picks what deserves a desktop notification - once per session and kind, only
+  in the background, nothing already seen in front - and `Services.TrayNotifier` shows it through a `NotifyIcon`
+  that exists only until Accel is in front again. `Ctrl+Shift+A` is handled by the window and, inside the terminal, by `terminal.js`; the preview and
   markdown views have no such bridge.
 - **Reading git** (`Cli.GitStatusBuilder`) runs unattended, so it takes no optional lock and runs neither the
   repository's hooks nor its `core.fsmonitor` command; status is read as `--porcelain=v1 -z` (names as on

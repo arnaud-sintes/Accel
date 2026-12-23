@@ -498,6 +498,8 @@ public partial class MainWindow : Window
     private void OnSessionWaitingForAttention() => FlashTaskbarIcon();
 
     private readonly AttentionInboxViewModel _inbox = new();
+    private readonly AttentionNotifier _notifications = new();
+    private readonly Services.TrayNotifier _tray = new();
     private System.Windows.Threading.DispatcherTimer? _inboxTimer;
 
     /// <summary>The title bar's "needs you" chip, fed by panel A. The timer only runs while a need is within its
@@ -511,11 +513,23 @@ public partial class MainWindow : Window
         _inboxTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _inboxTimer.Tick += (_, _) => UpdateInbox();
         rootsPanel.AttentionChanged += UpdateInbox;
+        _tray.Clicked += sessionId =>
+        {
+            if (WindowState == WindowState.Minimized)
+            {
+                SystemCommands.RestoreWindow(this); // back to maximized if it was
+            }
+
+            Activate();
+            OpenSessionNeedingYou(sessionId);
+        };
+        Activated += (_, _) => _tray.Hide();
         Activated += (_, _) => UpdateInbox();
         Deactivated += (_, _) => UpdateInbox();
         Closed += (_, _) =>
         {
             _inboxTimer.Stop();
+            _tray.Dispose();
             rootsPanel.AttentionChanged -= UpdateInbox;
         };
     }
@@ -527,11 +541,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        _inbox.Update(
-            RootsPanel.SessionsNeedingYou().Select(n => new InboxCandidate(
-                n.Key, n.DisplayText, n.NeedDetail, n.Need, n.IsFocused)),
-            DateTime.UtcNow,
-            IsActive);
+        var candidates = RootsPanel.SessionsNeedingYou()
+            .Select(n => new InboxCandidate(n.Key, n.DisplayText, n.NeedDetail, n.Need, n.IsFocused))
+            .ToList();
+        _inbox.Update(candidates, DateTime.UtcNow, IsActive);
+        if (_notifications.Next(candidates, _inbox.Items, IsActive) is { } notification)
+        {
+            _tray.Show(notification);
+        }
+
         ApplyTabActivity();
         _inboxTimer.Interval = TimeSpan.FromMilliseconds(_inbox.HasPending ? 500 : 20000);
         _inboxTimer.IsEnabled = _inbox.HasPending || _inbox.HasItems;
