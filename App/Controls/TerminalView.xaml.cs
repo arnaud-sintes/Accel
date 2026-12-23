@@ -86,6 +86,9 @@ public partial class TerminalView : UserControl, IDisposable
     /// delivered to a WebView2. The window turns it into a tab switch.</summary>
     public event Action<bool>? TabCycleRequested;
 
+    /// <summary>Ctrl+Shift+A typed in the terminal page.</summary>
+    public event Action? AttentionCycleRequested;
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
@@ -266,6 +269,9 @@ public partial class TerminalView : UserControl, IDisposable
                                     break;
                                 case "previous-tab":
                                     TabCycleRequested?.Invoke(false);
+                                    break;
+                                case "next-attention":
+                                    AttentionCycleRequested?.Invoke();
                                     break;
                             }
                         }

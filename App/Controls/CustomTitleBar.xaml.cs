@@ -31,6 +31,16 @@ public partial class CustomTitleBar : UserControl
     public static readonly DependencyProperty VersionTextProperty = DependencyProperty.Register(
         nameof(VersionText), typeof(string), typeof(CustomTitleBar), new PropertyMetadata(string.Empty));
 
+    /// <summary>Content shown just before the caption buttons; empty by default.</summary>
+    public static readonly DependencyProperty ExtraProperty = DependencyProperty.Register(
+        nameof(Extra), typeof(object), typeof(CustomTitleBar), new PropertyMetadata(null));
+
+    public object? Extra
+    {
+        get => GetValue(ExtraProperty);
+        set => SetValue(ExtraProperty, value);
+    }
+
     public static readonly DependencyProperty ShowMinimizeButtonProperty = DependencyProperty.Register(
         nameof(ShowMinimizeButton), typeof(bool), typeof(CustomTitleBar), new PropertyMetadata(true));
 

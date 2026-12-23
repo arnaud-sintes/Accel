@@ -222,7 +222,7 @@
         <SolidColorBrush x:Key="IdleBrush" Color="#FFBCC6DA" />
 
         <!--
-            "Waiting for feedback" row highlight (RootsPanelNodeViewModel.IsWaiting) - amber, distinct
+            "Waiting for feedback" row highlight (RootsPanelNodeViewModel.IsFinishedUnseen, or IsBlocked with a thicker outline) - amber, distinct
             from every IsRunning x IsFocused combination above, so a session that just finished its
             turn stands out regardless of its running/focused state. Cleared the instant the user
             focuses that row's tab (RootsPanelViewModel.ApplyFocus), not on a timer.
@@ -346,7 +346,7 @@
             Window style (WindowStyle="None" + a matching WindowChrome) and MainWindow.xaml.cs's
             WindowProc maximize-to-work-area fix, which this borderless+maximizable window needs.
         -->
-        <controls:CustomTitleBar DockPanel.Dock="Top" TitleText="Accel"
+        <controls:CustomTitleBar x:Name="TitleBar" DockPanel.Dock="Top" TitleText="Accel"
                                   VersionText="{x:Static controls:AppVersionInfo.DisplayText}" />
 
         <!--
@@ -837,7 +837,7 @@
                                 </Setter>
                                 <Style.Triggers>
                                     <!--
-                                        "Waiting for feedback" (RootsPanelNodeViewModel.IsWaiting) - see
+                                        "Waiting for feedback" (IsFinishedUnseen / IsBlocked) - see
                                         WaitingRowBackgroundBrush/WaitingRowBorderBrush's doc comment above.
                                         Only ever true for a Session row.
                                     -->
@@ -850,10 +850,17 @@
                                         </MultiDataTrigger.Conditions>
                                         <Setter Property="controls:AccentSurface.Highlight" Value="True" />
                                     </MultiDataTrigger>
-                                    <DataTrigger Binding="{Binding IsWaiting}" Value="True">
+                                    <DataTrigger Binding="{Binding IsFinishedUnseen}" Value="True">
                                         <Setter Property="Background" Value="{StaticResource WaitingRowBackgroundBrush}" />
                                         <Setter Property="BorderBrush" Value="{StaticResource WaitingRowBorderBrush}" />
                                         <Setter Property="BorderThickness" Value="1" />
+                                    </DataTrigger>
+                                    <!-- Blocked on a prompt: the thicker outline, whether or not the row is focused. -->
+                                    <DataTrigger Binding="{Binding IsBlocked}" Value="True">
+                                        <Setter Property="controls:AccentSurface.Highlight" Value="False" />
+                                        <Setter Property="Background" Value="{StaticResource WaitingRowBackgroundBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource WaitingRowBorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="2" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -886,7 +893,8 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </Grid.Style>
-                                        <controls:ActivityIndicator State="{Binding Activity, Mode=OneWay}" />
+                                        <controls:ActivityIndicator State="{Binding Activity, Mode=OneWay}"
+                                                                    Need="{Binding Need, Mode=OneWay}" />
                                     </Grid>
 
                                     <TextBlock Grid.Column="1" Text="{Binding DisplayText, Mode=OneWay}"
@@ -1003,7 +1011,7 @@
                                                 </Style>
                                             </Grid.Style>
                                             <controls:ActivityIndicator State="{Binding FolderActivity, Mode=OneWay}"
-                                                                        Attention="{Binding FolderNeedsYou, Mode=OneWay}" />
+                                                                        Need="{Binding FolderNeed, Mode=OneWay}" />
                                         </Grid>
                                     </StackPanel>
                                 </Grid>
@@ -1207,11 +1215,21 @@
                                                                 <DataTrigger Binding="{Binding ShownActivity}" Value="Shell">
                                                                     <Setter Property="Visibility" Value="Hidden" />
                                                                 </DataTrigger>
+                                                                <DataTrigger Binding="{Binding ShownNeed}" Value="Blocked">
+                                                                    <Setter Property="Visibility" Value="Hidden" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding ShownNeed}" Value="Failed">
+                                                                    <Setter Property="Visibility" Value="Hidden" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding ShownNeed}" Value="Finished">
+                                                                    <Setter Property="Visibility" Value="Hidden" />
+                                                                </DataTrigger>
                                                                 </Style.Triggers>
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
                                                 <controls:ActivityIndicator State="{Binding ShownActivity, Mode=OneWay}"
+                                                                            Need="{Binding ShownNeed, Mode=OneWay}"
                                                                             HorizontalAlignment="Center" />
                                             </Grid>
                                             <!--

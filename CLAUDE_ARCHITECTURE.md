@@ -122,7 +122,7 @@ self-invoked `accel.exe notify` calls) and (2) the top-level `statusLine`/`subag
 
 - **`AccelHookSpec.cs`** — the complete expected set of Accel's settings.json entries for a given
   `(port, exePath)`. Always includes `SessionStart`/`SessionEnd`/`SubagentStop`; conditionally includes
-  `SubagentStart` when version-gated support is present. Builds each hook as
+  `SubagentStart` when version-gated support is present. `Stop`, `StopFailure` and `PermissionRequest` are async, so they never hold up Claude Code. Builds each hook as
   `HookEntry{Command=<exePath>, Args=["notify", "--port", <port>, "--route", <route>, "-H",
   "X-Accel-Hook: <Event>"]}` — Accel notifies *itself* rather than shelling out to `curl.exe`, so
   `Cli/NotifyCommand.cs` can swallow every failure (Accel not running yet, connection refused, ...)
@@ -178,7 +178,7 @@ self-invoked `accel.exe notify` calls) and (2) the top-level `statusLine`/`subag
   instance-lifetime singletons shared across all requests: `SessionState State`, `string[] Roots`
   (loaded once via `RootFoldersConfig.Load()`), `RootsTreeBuilder RootsTree`, `PtyRouteRegistry
   PtySessions`. Routes: `POST /events/{session-start|session-end|subagent-start|subagent-stop}` →
-  `HandleEventAsync`; `POST /events/status-line` / `/events/subagent-status-line` → their handlers; then
+  `HandleEventAsync`; `POST /events/status-line` / `/events/subagent-status-line` → their handlers, `POST /events/{stop|stop-failure|permission-request}` for the waiting mark and notes; then
   delegates to `StateQueryRoutes.Map`, `RootsRoutes.Map`, `RootsTreeRoute.Map`, `PtyRoutes.Map`. Every
   handler always returns HTTP 204 and wraps metrics/printing in a swallow-all try/catch — hook callers
   must never see anything but transport success. `RunAsync`/`BuildApp`+`StartAsync`/`StopAsync` cover
@@ -463,7 +463,7 @@ and guarantees they don't outlive the app even across crashes.
   loaded, even with Windows animations off; the state is also in the tooltip and the automation name. Known limit:
   a pending permission prompt looks like a tool call still running (working), since only a Notification hook
   would tell them apart.
-  **Background commands** (`SessionActivity.Shell`, a pulsing `>_`). `ClaudeSessionStatusFile.ReadLiveBySession`
+  **Background commands** (`SessionActivity.Shell`, a violet square outline going round). `ClaudeSessionStatusFile.ReadLiveBySession`
   gives Claude Code's own status: `shell` means no turn, a command still running. `BackgroundTaskReader` follows
   each live transcript for the tasks themselves (`SessionTreeDto.BackgroundTasks`, the agent graph's task cards);
   `idle` clears them, and tasks older than the process are ignored. `TelemetryFeed` watches the status folder,
@@ -651,6 +651,13 @@ and guarantees they don't outlive the app even across crashes.
 - **`Orchestration.SessionStatusMonitor`** follows `~/.claude/sessions/<pid>.json` (watcher plus a 2 s poll) and
   knows `busy`, `idle`, `shell` and `waiting` (with `waitingFor`); anything else is unknown, never idle.
   `TelemetryFeed` rebuilds on its changes. `accel doctor` compares the files with `claude agents --json`.
+- **"Needs you".** `Metrics.AttentionResolver` (pure) decides per live session: *blocked* when the status file says
+  `waiting`; otherwise *finished* or *failed* while the waiting mark is set and nothing is working. The text comes from
+  `SessionState`'s notes, fed by the `PermissionRequest`, `Stop` and `StopFailure` hooks; a request older than the
+  wait is ignored. It reaches the UI through both tree DTOs. Only *finished* and *failed* are cleared by viewing.
+  `AttentionInboxViewModel` adds the 1.5 s delay and leaves out the session in view; `AttentionInboxView` sits in the
+  title bar. `Ctrl+Shift+A` is handled by the window and, inside the terminal, by `terminal.js`; the preview and
+  markdown views have no such bridge.
 - **Reading git** (`Cli.GitStatusBuilder`) runs unattended, so it takes no optional lock and runs neither the
   repository's hooks nor its `core.fsmonitor` command; status is read as `--porcelain=v1 -z` (names as on
   disk) and all output as UTF-8. Actions the user asks for (`GitActionsService`) keep the repository's hooks.

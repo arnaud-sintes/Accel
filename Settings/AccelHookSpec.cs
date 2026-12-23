@@ -105,6 +105,11 @@ public sealed class AccelHookSpec
         // Claude Code's own turn-completion.
         list.Add(MakeEventHook("Stop", "/events/stop", timeout: 5, async: true));
 
+        // What the "needs you" list shows. PermissionRequest is only observed: the command prints nothing, so
+        // Claude Code asks the user as usual. StopFailure replaces Stop when a turn ends on an API error.
+        list.Add(MakeEventHook("PermissionRequest", "/events/permission-request", timeout: 5, async: true));
+        list.Add(MakeEventHook("StopFailure", "/events/stop-failure", timeout: 5, async: true));
+
         return list;
     }
 

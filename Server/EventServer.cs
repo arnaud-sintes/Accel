@@ -157,6 +157,8 @@ public class EventServer
         MapEvent(app, gate, "/events/subagent-stop", body => HandleEvent(body, "SubagentStop", capture, state, verbose));
         MapEvent(app, gate, "/events/post-tool-use", body => HandleEvent(body, "PostToolUse", capture, state, verbose));
         MapEvent(app, gate, "/events/stop", body => HandleEvent(body, "Stop", capture, state, verbose));
+        MapEvent(app, gate, "/events/permission-request", body => HandleEvent(body, "PermissionRequest", capture, state, verbose));
+        MapEvent(app, gate, "/events/stop-failure", body => HandleEvent(body, "StopFailure", capture, state, verbose));
         MapEvent(app, gate, "/events/status-line", body => HandleStatusLine(body, capture, state));
         MapEvent(app, gate, "/events/subagent-status-line", body => HandleSubagentStatusLine(body, capture, state));
 
@@ -256,18 +258,42 @@ public class EventServer
         {
             // "Waiting for feedback" tracking (window-flash/row-highlight): observation-only,
             // same best-effort contract as the SubagentStop handling above.
+            SafePrint(() => state.NoteTurnEnd(SessionIdOf(body), StringOf(body, "last_assistant_message"), failed: false));
             SafePrint(() => MarkSessionWaitingFromPayload(body, state));
+        }
+        else if (eventName == "StopFailure")
+        {
+            // A turn that ended on an API error fires this instead of Stop.
+            SafePrint(() => state.NoteTurnEnd(
+                SessionIdOf(body), StringOf(body, "error_details") ?? StringOf(body, "error"), failed: true));
+            SafePrint(() => MarkSessionWaitingFromPayload(body, state));
+        }
+        else if (eventName == "PermissionRequest")
+        {
+            SafePrint(() => NotePermissionRequest(body, state));
         }
     }
 
-    private static string SessionIdOf(string rawBody)
+    private static void NotePermissionRequest(string rawBody, SessionState state)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(rawBody);
+        var root = doc.RootElement;
+        string? tool = StringOf(rawBody, "tool_name");
+        var input = root.TryGetProperty("tool_input", out var value) ? value : default;
+        state.NotePermissionRequest(SessionIdOf(rawBody), tool, AttentionResolver.DescribeRequest(tool, input));
+    }
+
+    private static string SessionIdOf(string rawBody) => StringOf(rawBody, "session_id") ?? string.Empty;
+
+    // A top-level string of the payload, or null.
+    private static string? StringOf(string rawBody, string property)
     {
         using var doc = System.Text.Json.JsonDocument.Parse(rawBody);
         return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
-            && doc.RootElement.TryGetProperty("session_id", out var id)
+            && doc.RootElement.TryGetProperty(property, out var id)
             && id.ValueKind == System.Text.Json.JsonValueKind.String
-                ? id.GetString() ?? string.Empty
-                : string.Empty;
+                ? id.GetString()
+                : null;
     }
 
     // Extracts session_id from a SessionEnd payload and marks it ended in SessionState.

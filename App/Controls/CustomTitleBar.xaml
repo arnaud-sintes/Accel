@@ -108,6 +108,10 @@
                         AutomationProperties.Name="Close" />
             </StackPanel>
 
+            <!-- Whatever the window puts just before its caption buttons. -->
+            <ContentPresenter DockPanel.Dock="Right" VerticalAlignment="Center"
+                              Content="{Binding Extra, ElementName=Root}" />
+
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                 <!-- Brand mark: the app icon itself, purely decorative (hidden from screen readers). -->
                 <Image Source="pack://application:,,,/App/accel.ico" Width="18" Height="18"

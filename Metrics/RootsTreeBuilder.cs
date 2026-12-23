@@ -242,6 +242,8 @@ public sealed class RootsTreeBuilder
 
                     // A live sub-agent is the session in work, whatever the main transcript says.
                     Activity = SessionActivityResolver.ToWire(SessionActivity.Working),
+                    // Nor has its turn ended; a sub-agent's permission prompt still blocks it.
+                    Attention = session.Attention == AttentionResolver.BlockedWire ? session.Attention : null,
                 };
             }
         }
@@ -411,6 +413,7 @@ public sealed class RootsTreeBuilder
         // they become known). Reads the same cached tail the name and historical metrics come from.
         SessionActivity activity = SessionActivity.None;
         BackgroundTaskDto[] backgroundTasks = Array.Empty<BackgroundTaskDto>();
+        Attention attention = Attention.None;
         if (isLive)
         {
             var tailSummary = GetTailSummaryCached(filePath, out DateTime transcriptLastWriteUtc);
@@ -420,6 +423,7 @@ public sealed class RootsTreeBuilder
             statuses.TryGetValue(sessionId, out var status);
             backgroundTasks = OpenTasks(filePath, status);
             activity = SessionActivityResolver.WithShells(activity, status?.Status, backgroundTasks.Length > 0);
+            attention = AttentionResolver.Resolve(isLive, status, state.NoteOf(sessionId), snapshot?.WaitingSinceUtc, activity);
         }
 
         return new SessionTreeDto(
@@ -450,7 +454,11 @@ public sealed class RootsTreeBuilder
             SkillUsage: skillUsage,
             WaitingSinceUtc: snapshot?.WaitingSinceUtc,
             Activity: SessionActivityResolver.ToWire(activity),
-            BackgroundTasks: backgroundTasks);
+            BackgroundTasks: backgroundTasks,
+            Attention: AttentionResolver.ToWire(attention.Kind),
+            AttentionLabel: attention.Label,
+            AttentionDetail: attention.Detail,
+            AttentionSinceUtc: attention.SinceUtc);
     }
 
     /// <summary>
@@ -849,7 +857,12 @@ public sealed record SessionTreeDto(
     // "working" while the main agent or a sub-agent is busy, "idle" while the session waits for the next
     // prompt, null for a session that is not running. See SessionActivityResolver.
     [property: JsonPropertyName("activity")] string? Activity = null,
-    [property: JsonPropertyName("background_tasks")] BackgroundTaskDto[]? BackgroundTasks = null);
+    [property: JsonPropertyName("background_tasks")] BackgroundTaskDto[]? BackgroundTasks = null,
+    // Why the session needs the user ("blocked", "failed", "finished"), or null. See AttentionResolver.
+    [property: JsonPropertyName("attention")] string? Attention = null,
+    [property: JsonPropertyName("attention_label")] string? AttentionLabel = null,
+    [property: JsonPropertyName("attention_detail")] string? AttentionDetail = null,
+    [property: JsonPropertyName("attention_since_utc")] DateTime? AttentionSinceUtc = null);
 
 /// <summary>One background command or monitor still running for a live session.</summary>
 public sealed record BackgroundTaskDto(

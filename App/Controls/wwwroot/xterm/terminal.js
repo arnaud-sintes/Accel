@@ -233,6 +233,15 @@
       // gesture is reported to the host, which owns the tab strip. Every event type of the combination is
       // swallowed (so no stray keypress/keyup reaches xterm), but only the first keydown acts - a held key would
       // otherwise queue a re-attach per repeat.
+      // Ctrl+Shift+A: Accel's "next session that needs you", reported the same way as Ctrl+Tab below.
+      if (event.ctrlKey && event.shiftKey && !event.altKey && (event.key === "A" || event.key === "a")) {
+        event.preventDefault();
+        if (event.type === "keydown" && !event.repeat && window.chrome && window.chrome.webview) {
+          window.chrome.webview.postMessage({ source: "terminal-key", action: "next-attention" });
+        }
+        return false;
+      }
+
       if (event.ctrlKey && !event.altKey && event.key === "Tab") {
         event.preventDefault();
         if (event.type === "keydown" && !event.repeat) {

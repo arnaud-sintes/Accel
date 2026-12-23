@@ -28,7 +28,8 @@ public sealed record ClaudeSessionStatusSnapshot(
     string? Status,
     long? UpdatedAt,
     long? StartedAt = null,
-    string? WaitingFor = null);
+    string? WaitingFor = null,
+    long? StatusUpdatedAt = null);
 
 /// <summary>
 /// Tolerant reader for <c>~/.claude/sessions/&lt;pid&gt;.json</c>. Matches this codebase's established
@@ -153,7 +154,8 @@ public static class ClaudeSessionStatusFile
                 GetString(root, "status"),
                 GetLong(root, "updatedAt"),
                 GetLong(root, "startedAt"),
-                GetString(root, "waitingFor"));
+                GetString(root, "waitingFor"),
+                GetLong(root, "statusUpdatedAt"));
         }
         catch
         {

@@ -23,9 +23,11 @@ Add the folders you work in with **Add root**. Accel lists every Claude Code ses
 | Mark | Meaning |
 |---|---|
 | Turning arc | The session or a sub-agent is working |
-| Pulsing `>_` | Only a background command is still running |
+| Violet square going round | Only a background command is still running |
 | Ring | The session is open and idle |
-| Amber dotted ring | The session is waiting for you |
+| Pulsing amber `!`, thick outline | A permission prompt or question is waiting for your answer |
+| Amber dotted ring | The turn finished and you have not looked at it |
+| Rose `×` | The turn stopped on an error and you have not looked at it |
 | Faded name | The session is closed |
 
 - A **collapsed folder** shows the same mark when a session inside it needs attention, is working, runs a command or is idle. The **agent graph** draws each running command and monitor as its own box.
@@ -42,6 +44,12 @@ Add the folders you work in with **Add root**. Accel lists every Claude Code ses
 
 <br clear="both">
 
+## Know which session needs you
+
+When a session waits for you, a chip such as **2 need you** appears in the title bar. Its list shows each one, oldest first, with the command or question, or the first words of the answer. Click a row to open its tab, or press `Ctrl+Shift+A` to go to the next one.
+
+The session you are looking at is left out. Viewing a finished or failed session clears it; a permission prompt or question stays until you answer it.
+
 ## Work in the terminal
 
 Each open session gets a tab with a full terminal. Plain `cmd.exe` terminals, files, diffs and previews open as tabs too.
@@ -56,6 +64,7 @@ Each open session gets a tab with a full terminal. Plain `cmd.exe` terminals, fi
 |---|---|
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+wheel` | Change the font size |
 | `Ctrl+0` | Reset the font size |
+| `Ctrl+Shift+A` | Go to the next session that needs you |
 | `Shift+Enter` | New line without sending |
 | `Ctrl+C` | Copy the selection, otherwise interrupt |
 | `Ctrl+V` | Paste |

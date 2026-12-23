@@ -57,8 +57,10 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
         DateTime? waitingSinceUtc = null,
         bool isWaiting = false,
         string cwd = "",
-        SessionActivity activity = SessionActivity.None)
+        SessionActivity activity = SessionActivity.None,
+        Attention? attention = null)
     {
+        _attention = attention ?? Attention.None;
         Key = key ?? string.Empty;
         Text = text ?? string.Empty;
         Kind = kind;
@@ -96,6 +98,25 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
         TooltipText = BuildTooltipText();
     }
 
+    private readonly Attention _attention;
+
+    /// <summary>Why this session needs the user now. A finished or failed turn stops counting once viewed
+    /// (<see cref="IsWaiting"/>); a pending prompt counts until it is answered.</summary>
+    public AttentionKind Need =>
+        Kind != RootsPanelNodeKind.Session ? AttentionKind.None
+        : _attention.Kind == AttentionKind.Blocked ? AttentionKind.Blocked
+        : !IsWaiting ? AttentionKind.None
+        : _attention.Kind == AttentionKind.Failed ? AttentionKind.Failed
+        : AttentionKind.Finished;
+
+    /// <summary>What the "needs you" list says about this session.</summary>
+    public Attention NeedDetail => _attention;
+
+    public bool IsBlocked => Need == AttentionKind.Blocked;
+
+    /// <summary>The amber outline of a finished turn.</summary>
+    public bool IsFinishedUnseen => Need == AttentionKind.Finished;
+
     /// <summary>Stable id (root path / session id / agent id); empty for placeholder rows.</summary>
     public string Key { get; }
 
@@ -132,8 +153,13 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
     public bool IsDimmed => Kind == RootsPanelNodeKind.Session ? !IsRunning
         : IsFolderRow && !SessionsInTree.Any(n => n.IsRunning);
 
-    /// <summary>Whether a collapsed folder hides a session that is waiting for the user - drawn amber.</summary>
-    public bool FolderNeedsYou => IsFolderRow && !IsExpanded && SessionsInTree.Any(n => n.IsWaiting);
+    /// <summary>The most urgent need a collapsed folder hides.</summary>
+    public AttentionKind FolderNeed => IsFolderRow && !IsExpanded
+        ? SessionsInTree.Select(n => n.Need).DefaultIfEmpty(AttentionKind.None).Max()
+        : AttentionKind.None;
+
+    /// <summary>Whether a collapsed folder hides a session that needs the user.</summary>
+    public bool FolderNeedsYou => FolderNeed != AttentionKind.None;
 
     /// <summary>
     /// What a collapsed folder says about the sessions it hides: idle (amber) when one is waiting for the user,
@@ -166,6 +192,7 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsDimmed));
         OnPropertyChanged(nameof(FolderNeedsYou));
+        OnPropertyChanged(nameof(FolderNeed));
         OnPropertyChanged(nameof(FolderActivity));
     }
 
@@ -305,6 +332,12 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     private bool _isWaiting;
+
+    partial void OnIsWaitingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(Need));
+        OnPropertyChanged(nameof(IsFinishedUnseen));
+    }
 
     /// <summary>Glyph/weight/colour/automation-name for this row's current IsRunning x IsFocused
     /// combination - see <see cref="SessionVisualStateResolver"/>. Re-derived when
@@ -1292,6 +1325,44 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
         {
             folder.NotifyFolderStateChanged();
         }
+
+        AttentionChanged?.Invoke();
+    }
+
+    /// <summary>Raised when which sessions need the user may have changed.</summary>
+    public event Action? AttentionChanged;
+
+    /// <summary>Every session that needs the user, whatever the search or favorites filter hides.</summary>
+    public IReadOnlyList<RootsPanelNodeViewModel> SessionsNeedingYou() =>
+        EnumerateAll(Roots).Where(n => n.Need != AttentionKind.None).ToList();
+
+    public AttentionKind NeedOfSession(string? sessionId) =>
+        FindChain(sessionId) is { Count: > 0 } chain ? chain[^1].Need : AttentionKind.None;
+
+    /// <summary>Marks a finished or failed turn as seen, for a session that has no tab to focus.</summary>
+    public void Acknowledge(string sessionId)
+    {
+        if (FindChain(sessionId) is { Count: > 0 } chain && chain[^1] is { WaitingSinceUtc: { } since } node)
+        {
+            _waitingAcknowledgedUtc[node.Key] = since;
+            node.IsWaiting = false;
+            _lastKnownWaitingSessionIds.Remove(node.Key);
+            ApplyFocus();
+        }
+    }
+
+    private static Attention ToAttention(MonitorSessionNode session)
+    {
+        AttentionKind kind = session.Attention switch
+        {
+            AttentionResolver.BlockedWire => AttentionKind.Blocked,
+            AttentionResolver.FailedWire => AttentionKind.Failed,
+            AttentionResolver.FinishedWire => AttentionKind.Finished,
+            _ => AttentionKind.None,
+        };
+        return kind == AttentionKind.None
+            ? Attention.None
+            : new Attention(kind, session.AttentionLabel ?? string.Empty, session.AttentionDetail ?? string.Empty, session.AttentionSinceUtc);
     }
 
     /// <summary>
@@ -1307,7 +1378,7 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
 
         foreach (var node in EnumerateAll(Roots))
         {
-            if (node.Kind != RootsPanelNodeKind.Session || !node.IsWaiting)
+            if (node.Need == AttentionKind.None)
             {
                 continue;
             }
@@ -1521,6 +1592,8 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
             {
                 sb.Append('s').Append('\u001f').Append(s.SessionId).Append('\u001f').Append(s.Text).Append('\u001f').Append((int)s.State).Append('\u001f')
                   .Append(s.ProjectDir).Append('\u001f').Append(s.Cwd).Append('\u001f').Append(s.WaitingSinceUtc?.Ticks).Append('\u001f')
+                  .Append(s.Attention).Append('\u001f').Append(s.AttentionLabel).Append('\u001f')
+                  .Append(s.AttentionDetail).Append('\u001f').Append(s.AttentionSinceUtc?.Ticks).Append('\u001f')
                   .Append((int)s.Activity).Append('\u001f');
                 Columns(sb, s.Columns);
                 sb.Append('\u001e');
@@ -1725,12 +1798,14 @@ public sealed partial class RootsPanelViewModel : ObservableObject, IDisposable
     private RootsPanelNodeViewModel BuildSessionNode(MonitorSessionNode session)
     {
         bool isWaiting = session.WaitingSinceUtc is { } waitingSinceUtc &&
-            (!_waitingAcknowledgedUtc.TryGetValue(session.SessionId, out var acknowledgedUtc) || waitingSinceUtc > acknowledgedUtc);
+            (!_waitingAcknowledgedUtc.TryGetValue(session.SessionId, out var acknowledgedUtc) || waitingSinceUtc > acknowledgedUtc)
+            && session.Activity != SessionActivity.Working;
 
         var node = new RootsPanelNodeViewModel(
             session.SessionId, session.Text, RootsPanelNodeKind.Session, session.State, session.Columns, this,
             projectDir: session.ProjectDir, durationMs: session.DurationMs, consumedTokens: session.ConsumedTokens,
-            waitingSinceUtc: session.WaitingSinceUtc, isWaiting: isWaiting, cwd: session.Cwd, activity: session.Activity);
+            waitingSinceUtc: session.WaitingSinceUtc, isWaiting: isWaiting, cwd: session.Cwd, activity: session.Activity,
+            attention: ToAttention(session));
 
         return node;
     }

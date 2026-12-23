@@ -13,12 +13,16 @@ using Accel.Metrics;
 ///
 /// <list type="bullet">
 /// <item><b>Working</b> - a sky-blue three-quarter ring that turns.</item>
-/// <item><b>Shell</b> - a violet <c>&gt;_</c> prompt that pulses: only a background command is running.</item>
+/// <item><b>Shell</b> - the square counterpart of the working ring: a violet three-quarter square outline that runs
+/// round, when only a background command is running.</item>
 /// <item><b>Idle</b> - a still, hollow, muted ring (the session is waiting for its next prompt).</item>
 /// <item><b>None</b> - collapsed, takes no room.</item>
 /// </list>
 ///
-/// <para>State is carried three ways - shape (open arc vs closed ring), motion, and colour - plus the tooltip and
+/// <para><see cref="Need"/> overrides all of the above when the session needs the user: <b>Blocked</b> is a
+/// pulsing amber disc with a "!", <b>Finished</b> an amber ring with a dot, <b>Failed</b> a rose disc with a cross.</para>
+///
+/// <para>State is carried three ways - shape (open arc, open square, closed ring), motion, and colour - plus the tooltip and
 /// automation name, so it is never colour-only. The turning is a single <see cref="RotateTransform"/> animation
 /// that only runs while the element is actually visible and loaded (a tree row that is scrolled away or a hidden
 /// panel costs nothing). It turns even when Windows' "Animation effects" are off: the motion is what says the
@@ -35,12 +39,12 @@ public sealed class ActivityIndicator : FrameworkElement
         typeof(ActivityIndicator),
         new FrameworkPropertyMetadata(SessionActivity.None, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender, OnStateChanged));
 
-    /// <summary>Turns the idle ring amber with a dot in it: a session is waiting for the user.</summary>
-    public static readonly DependencyProperty AttentionProperty = DependencyProperty.Register(
-        nameof(Attention),
-        typeof(bool),
+    /// <summary>Why the session needs the user, if it does.</summary>
+    public static readonly DependencyProperty NeedProperty = DependencyProperty.Register(
+        nameof(Need),
+        typeof(AttentionKind),
         typeof(ActivityIndicator),
-        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((ActivityIndicator)d).UpdateText()));
+        new FrameworkPropertyMetadata(AttentionKind.None, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender, OnStateChanged));
 
     private const double Size = 12.0;
     private const double Thickness = 1.8;
@@ -51,15 +55,26 @@ public sealed class ActivityIndicator : FrameworkElement
     private static readonly Pen OnAccentWorkingPen = MakePen(Color.FromRgb(0x0B, 0x10, 0x1B), roundCaps: true);
     private static readonly Pen OnAccentIdlePen = MakePen(Color.FromRgb(0x0B, 0x10, 0x1B), roundCaps: false);
     private static readonly Pen AttentionPen = MakePen(Color.FromRgb(0xF6, 0xE0, 0x8C), roundCaps: false);
-    private static readonly Pen ShellPen = MakePen(Color.FromRgb(0xC9, 0xB6, 0xF2), roundCaps: true);
-    private static readonly Pen OnAccentShellPen = MakePen(Color.FromRgb(0x0B, 0x10, 0x1B), roundCaps: true);
-    private static readonly Geometry PromptGeometry = MakePrompt();
+    private static readonly Pen CrossPen = MakePen(Color.FromRgb(0x0B, 0x10, 0x1B), roundCaps: true);
+    private static readonly Brush FailedBrush = MakePen(Color.FromRgb(0xF5, 0x80, 0x8F), roundCaps: false).Brush;
+    private static readonly Brush ShellBrush = MakePen(Color.FromRgb(0xC9, 0xB6, 0xF2), roundCaps: true).Brush;
+    private static readonly Geometry SquareGeometry = MakeSquare();
+
+    private const double SquareSide = Size - Thickness;
+    private const double SquareCorner = 2.0;
+
+    // The square's outline, in multiples of the pen thickness, which is what a DashStyle counts in.
+    private const double SquarePerimeter = (4 * (SquareSide - 2 * SquareCorner) + 2 * Math.PI * SquareCorner) / Thickness;
     private static readonly Geometry RingGeometry = MakeRing();
     private static readonly Geometry ArcGeometry = MakeArc();
 
     private readonly RotateTransform _rotation = new();
+
+    // Per instance, not frozen: its offset is what moves the open square round.
+    private readonly DashStyle _squareDash = new(new[] { SquarePerimeter * 0.7, SquarePerimeter * 0.3 }, 0);
     private bool _animating;
     private bool _pulsing;
+    private bool _running;
 
     public ActivityIndicator()
     {
@@ -83,29 +98,41 @@ public sealed class ActivityIndicator : FrameworkElement
         set => SetValue(StateProperty, value);
     }
 
-    public bool Attention
+    public AttentionKind Need
     {
-        get => (bool)GetValue(AttentionProperty);
-        set => SetValue(AttentionProperty, value);
+        get => (AttentionKind)GetValue(NeedProperty);
+        set => SetValue(NeedProperty, value);
     }
 
+    // What is drawn as activity: nothing of it shows through a need.
+    private SessionActivity Shown => Need == AttentionKind.None ? State : SessionActivity.None;
+
+    private bool IsShowingNothing => State == SessionActivity.None && Need == AttentionKind.None;
+
     protected override Size MeasureOverride(Size availableSize) =>
-        State == SessionActivity.None ? new Size(0, 0) : new Size(Size, Size);
+        IsShowingNothing ? new Size(0, 0) : new Size(Size, Size);
 
     protected override void OnRender(DrawingContext drawingContext)
     {
         bool onAccent = AccentSurface.GetIsOn(this);
+        if (Need != AttentionKind.None)
+        {
+            DrawNeed(drawingContext, onAccent);
+            return;
+        }
+
         switch (State)
         {
             case SessionActivity.Working:
                 drawingContext.DrawGeometry(null, onAccent ? OnAccentWorkingPen : WorkingPen, ArcGeometry);
                 break;
             case SessionActivity.Shell:
-                drawingContext.DrawGeometry(null, onAccent ? OnAccentShellPen : ShellPen, PromptGeometry);
-                break;
-            case SessionActivity.Idle when Attention:
-                drawingContext.DrawGeometry(null, AttentionPen, RingGeometry);
-                drawingContext.DrawEllipse(AttentionPen.Brush, null, new Point(Size / 2.0, Size / 2.0), 2, 2);
+                var square = new Pen(onAccent ? CrossPen.Brush : ShellBrush, Thickness)
+                {
+                    DashStyle = _squareDash,
+                    DashCap = PenLineCap.Round,
+                };
+                drawingContext.DrawGeometry(null, square, SquareGeometry);
                 break;
             case SessionActivity.Idle:
                 drawingContext.DrawGeometry(null, onAccent ? OnAccentIdlePen : IdlePen, RingGeometry);
@@ -113,30 +140,60 @@ public sealed class ActivityIndicator : FrameworkElement
         }
     }
 
+    // On the accent-filled focused row amber would not show: the marks are drawn dark there.
+    private void DrawNeed(DrawingContext drawingContext, bool onAccent)
+    {
+        var center = new Point(Size / 2.0, Size / 2.0);
+        switch (Need)
+        {
+            case AttentionKind.Finished:
+                var pen = onAccent ? OnAccentIdlePen : AttentionPen;
+                drawingContext.DrawGeometry(null, pen, RingGeometry);
+                drawingContext.DrawEllipse(pen.Brush, null, center, 2, 2);
+                break;
+            case AttentionKind.Blocked:
+                drawingContext.DrawEllipse(onAccent ? CrossPen.Brush : AttentionPen.Brush, null, center, Size / 2.0, Size / 2.0);
+                var mark = onAccent ? AttentionPen.Brush : CrossPen.Brush;
+                drawingContext.DrawRoundedRectangle(mark, null, new Rect(5, 2.5, 2, 4.5), 1, 1);
+                drawingContext.DrawEllipse(mark, null, new Point(6, 9), 1.1, 1.1);
+                break;
+            case AttentionKind.Failed:
+                drawingContext.DrawEllipse(onAccent ? CrossPen.Brush : FailedBrush, null, center, Size / 2.0, Size / 2.0);
+                var cross = onAccent ? MakePen(Color.FromRgb(0xF5, 0x80, 0x8F), roundCaps: true) : CrossPen;
+                drawingContext.DrawLine(cross, new Point(4, 4), new Point(8, 8));
+                drawingContext.DrawLine(cross, new Point(8, 4), new Point(4, 8));
+                break;
+        }
+    }
+
     private static void OnStateChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var indicator = (ActivityIndicator)d;
-        var state = (SessionActivity)e.NewValue;
 
-        indicator.Visibility = state == SessionActivity.None ? Visibility.Collapsed : Visibility.Visible;
+        indicator.Visibility = indicator.IsShowingNothing ? Visibility.Collapsed : Visibility.Visible;
         indicator.UpdateText();
         indicator.UpdateAnimation();
     }
 
     private void UpdateText()
     {
-        var state = State;
-        ToolTip = state switch
+        var state = Shown;
+        string? need = Need switch
         {
-            SessionActivity.Idle when Attention => "A session is waiting for you",
+            AttentionKind.Blocked => "Waiting for your answer",
+            AttentionKind.Failed => "Stopped on an error",
+            AttentionKind.Finished => "Finished, not yet viewed",
+            _ => null,
+        };
+        ToolTip = need ?? state switch
+        {
             SessionActivity.Working => "Working",
             SessionActivity.Shell => "A command is still running",
             SessionActivity.Idle => "Idle - waiting for your next prompt",
             _ => null,
         };
-        AutomationProperties.SetName(this, state switch
+        AutomationProperties.SetName(this, need ?? state switch
         {
-            SessionActivity.Idle when Attention => "Waiting for you",
             SessionActivity.Working => "Working",
             SessionActivity.Shell => "Running a command",
             SessionActivity.Idle => "Idle",
@@ -148,7 +205,22 @@ public sealed class ActivityIndicator : FrameworkElement
     /// otherwise.</summary>
     private void UpdateAnimation()
     {
-        bool shouldPulse = State == SessionActivity.Shell && IsVisible && IsLoaded;
+        bool shouldRun = Shown == SessionActivity.Shell && IsVisible && IsLoaded;
+        if (shouldRun != _running)
+        {
+            _running = shouldRun;
+            _squareDash.BeginAnimation(
+                DashStyle.OffsetProperty,
+                shouldRun
+                    ? new DoubleAnimation(0, -SquarePerimeter, new Duration(TimeSpan.FromSeconds(1.4)))
+                    {
+                        BeginTime = TimeSpan.FromMilliseconds(-(Environment.TickCount64 % 1400)),
+                        RepeatBehavior = RepeatBehavior.Forever,
+                    }
+                    : null);
+        }
+
+        bool shouldPulse = Need == AttentionKind.Blocked && IsVisible && IsLoaded;
         if (shouldPulse != _pulsing)
         {
             _pulsing = shouldPulse;
@@ -164,7 +236,7 @@ public sealed class ActivityIndicator : FrameworkElement
                     : null);
         }
 
-        bool shouldAnimate = State == SessionActivity.Working && IsVisible && IsLoaded;
+        bool shouldAnimate = Shown == SessionActivity.Working && IsVisible && IsLoaded;
         if (shouldAnimate == _animating)
         {
             return;
@@ -205,10 +277,10 @@ public sealed class ActivityIndicator : FrameworkElement
         return pen;
     }
 
-    /// <summary>The <c>&gt;_</c> of a shell prompt.</summary>
-    private static Geometry MakePrompt()
+    private static Geometry MakeSquare()
     {
-        var geometry = Geometry.Parse("M 1.5,2.5 L 5,6 L 1.5,9.5 M 6.5,10 L 11,10");
+        var geometry = new RectangleGeometry(
+            new Rect(Thickness / 2, Thickness / 2, SquareSide, SquareSide), SquareCorner, SquareCorner);
         geometry.Freeze();
         return geometry;
     }

@@ -142,6 +142,33 @@ public sealed class SessionState
         RaiseChanged();
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SessionNote> _notes = new(StringComparer.Ordinal);
+
+    /// <summary>What a <c>PermissionRequest</c> hook asks for.</summary>
+    public void NotePermissionRequest(string sessionId, string? tool, string text)
+    {
+        if (!string.IsNullOrEmpty(sessionId))
+        {
+            var now = DateTime.UtcNow;
+            _notes.AddOrUpdate(
+                sessionId,
+                _ => new SessionNote(tool, text, now),
+                (_, note) => note with { RequestTool = tool, RequestText = text, RequestAtUtc = now });
+            RaiseChanged();
+        }
+    }
+
+    /// <summary>How a turn ended. Set before <see cref="MarkSessionWaiting"/>, which announces it.</summary>
+    public void NoteTurnEnd(string sessionId, string? text, bool failed)
+    {
+        if (!string.IsNullOrEmpty(sessionId))
+        {
+            _notes[sessionId] = new SessionNote(TurnText: text, TurnFailed: failed);
+        }
+    }
+
+    public SessionNote? NoteOf(string sessionId) => _notes.TryGetValue(sessionId, out var note) ? note : null;
+
     /// <summary>A <c>SessionStart</c>: a session that had ended and is resumed is live again.</summary>
     public void MarkSessionStarted(string sessionId)
     {

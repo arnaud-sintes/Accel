@@ -11,7 +11,7 @@ Status: **item 6 (0.7.20) and step A (0.7.21) are built; items 1 to 5 and step B
 | A | ~~[Fix bugs the features would stand on](#a-fix-first)~~ done in 0.7.21, not published yet | S | — |
 | B | ~~[Trustworthy events and session status](#b-shared-foundations) (B1–B3)~~ done in 0.7.22, not published yet | M | A |
 | C | ~~[Shells count as activity](#6-running-shells-and-background-tasks)~~ done in 0.7.20, ahead of B3 | S | — |
-| D | [Needs-you inbox](#2-needs-you-inbox) | M | B |
+| D | [Needs-you inbox](#2-needs-you-inbox) (D1–D3 done in 0.7.23, D4 next) | M | B |
 | E | [Turn record, segmented switch](#b-shared-foundations) (B4, B6) | M | B |
 | F | [Turn review](#1-turn-review) | L | E |
 | G | [Proof of done](#5-proof-of-done) (shell boxes done in 0.7.20) | M | F for automatic runs |
@@ -139,6 +139,12 @@ Accel  v0.8                                     ( ◉ 2 need you ▾ )   ─ □
 ```
 
 Click a row to focus its tab; `Ctrl+Shift+A` cycles, oldest first. The chip is hidden when nothing waits. Tree, tabs and collapsed folders keep the amber mark.
+
+### Built (D1–D3, 0.7.23)
+
+Decided: finished sessions count in the chip; the mockup was approved first. `Stop` and the new `StopFailure` and `PermissionRequest` hooks carry the text; the hooks are not version-gated. The user's own notification hook was removed, so there is no desktop notification until D4.
+
+Confirmed in real use: a question and a finished turn. Still to check: a permission prompt, a plan approval, a failed turn. The literal `waitingFor` values are unknown. Preview and markdown views do not pass `Ctrl+Shift+A` on.
 
 ### Design
 
@@ -272,12 +278,12 @@ Right-click a folder → **Set check command…**. The session row, tab and turn
 
 **Purpose:** a session with a command still running must not look idle. **Built in 0.7.20** (2026-12-23).
 
-- A turn or sub-agent shows the spinner; a command alone shows its own pulsing `>_` mark, in SESSIONS, tabs and collapsed folders. Rename stays refused.
+- A turn or sub-agent shows the spinner; a command alone shows its own mark (a violet square going round since 0.7.23; a pulsing `>_` before), in SESSIONS, tabs and collapsed folders. Rename stays refused.
 - State comes from the status file's `shell` [T, seen on 2.1.357]; boxes come from the transcript (`BackgroundTaskReader`): `backgroundTaskId` starts a task, `<task-notification>` or TaskStop ends it, and an `idle` status clears all. No hook needed.
 
 | # | Step | State |
 |---|---|---|
-| 6.1 | `>_` mark for a running command | Done |
+| 6.1 | Mark for a running command | Done |
 | 6.2 | Follow background tasks in the transcript | Done |
 | 6.3 | Command and monitor boxes in AGENT GRAPH | Done |
 

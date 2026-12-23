@@ -305,6 +305,7 @@ public partial class MainWindow : Window
             // Ctrl+Tab / Ctrl+Shift+Tab pressed while the terminal page has keyboard focus (WPF never sees
             // those keys; Window_PreviewKeyDown handles the same gesture everywhere else).
             Terminal.TabCycleRequested += forward => tabs.CycleTab(forward);
+            Terminal.AttentionCycleRequested += OpenNextSessionNeedingYou;
 
             // Panel D's file-viewer hooks (a file/git-change tab's TabId is the file's own full path - see
             // TabViewModel.ForFile/ForGitChange/ForGitDiff). The pty stays attached underneath rather
@@ -396,6 +397,7 @@ public partial class MainWindow : Window
             // the row highlight itself (IsWaiting) is panel A's own concern; this is the
             // out-of-band signal for when the user isn't even looking at Accel.
             rootsPanel.SessionWaitingForAttention += OnSessionWaitingForAttention;
+            InitializeInbox(rootsPanel);
 
             // A selected tab only counts as "the user has seen this session" while Accel is the
             // active window - see RootsPanelViewModel.IsWindowActive for why tab selection alone
@@ -494,6 +496,70 @@ public partial class MainWindow : Window
     /// this can touch <see cref="IntPtr"/>/native state directly.
     /// </summary>
     private void OnSessionWaitingForAttention() => FlashTaskbarIcon();
+
+    private readonly AttentionInboxViewModel _inbox = new();
+    private System.Windows.Threading.DispatcherTimer? _inboxTimer;
+
+    /// <summary>The title bar's "needs you" chip, fed by panel A. The timer only runs while a need is within its
+    /// delay, or to keep the listed ages current.</summary>
+    private void InitializeInbox(RootsPanelViewModel rootsPanel)
+    {
+        var view = new Controls.AttentionInboxView { DataContext = _inbox };
+        view.SessionRequested += OpenSessionNeedingYou;
+        TitleBar.Extra = view;
+
+        _inboxTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _inboxTimer.Tick += (_, _) => UpdateInbox();
+        rootsPanel.AttentionChanged += UpdateInbox;
+        Activated += (_, _) => UpdateInbox();
+        Deactivated += (_, _) => UpdateInbox();
+        Closed += (_, _) =>
+        {
+            _inboxTimer.Stop();
+            rootsPanel.AttentionChanged -= UpdateInbox;
+        };
+    }
+
+    private void UpdateInbox()
+    {
+        if (RootsPanel is null || _inboxTimer is null)
+        {
+            return;
+        }
+
+        _inbox.Update(
+            RootsPanel.SessionsNeedingYou().Select(n => new InboxCandidate(
+                n.Key, n.DisplayText, n.NeedDetail, n.Need, n.IsFocused)),
+            DateTime.UtcNow,
+            IsActive);
+        ApplyTabActivity();
+        _inboxTimer.Interval = TimeSpan.FromMilliseconds(_inbox.HasPending ? 500 : 20000);
+        _inboxTimer.IsEnabled = _inbox.HasPending || _inbox.HasItems;
+    }
+
+    /// <summary>Goes to a session's tab. One without a tab (it runs elsewhere) is shown in the tree instead: resuming
+    /// it would start a second process on it.</summary>
+    private void OpenSessionNeedingYou(string sessionId)
+    {
+        var tab = Tabs?.Tabs.FirstOrDefault(t => string.Equals(t.TabId, sessionId, StringComparison.OrdinalIgnoreCase));
+        if (tab is not null)
+        {
+            Tabs!.SelectTab(tab.TabId);
+        }
+        else
+        {
+            RootsPanel?.RevealSession(sessionId);
+            RootsPanel?.Acknowledge(sessionId);
+        }
+    }
+
+    private void OpenNextSessionNeedingYou()
+    {
+        if (_inbox.Next() is { } sessionId)
+        {
+            OpenSessionNeedingYou(sessionId);
+        }
+    }
 
     /// <summary>
     /// Flashes this window's taskbar button until the user activates it (<c>FLASHW_TIMERNOFG</c>),
@@ -1268,6 +1334,7 @@ public partial class MainWindow : Window
             if (tab.Kind == TabKind.Session)
             {
                 tab.Activity = RootsPanel.ActivityOfSession(tab.TabId);
+                tab.Need = RootsPanel.NeedOfSession(tab.TabId);
             }
         }
     }
@@ -3342,6 +3409,18 @@ public partial class MainWindow : Window
         var modifiers = System.Windows.Input.Keyboard.Modifiers;
         bool control = (modifiers & System.Windows.Input.ModifierKeys.Control) != 0;
         bool shift = (modifiers & System.Windows.Input.ModifierKeys.Shift) != 0;
+
+        // Ctrl+Shift+A: the next session that needs you (the terminal page reports it too).
+        if (e.Key == System.Windows.Input.Key.A && control && shift && (modifiers & System.Windows.Input.ModifierKeys.Alt) == 0)
+        {
+            if (!e.IsRepeat)
+            {
+                OpenNextSessionNeedingYou();
+            }
+
+            e.Handled = true;
+            return;
+        }
 
         // Ctrl+Tab / Ctrl+Shift+Tab cycle the tab strip from anywhere in the window (the terminal page, which
         // WPF never sees keys for, reports the same gesture through TerminalView.TabCycleRequested). Handled

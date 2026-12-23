@@ -391,6 +391,16 @@ public sealed partial class TabViewModel : ObservableObject
     [ObservableProperty]
     private Accel.Metrics.SessionActivity _activity;
 
+    /// <summary>Why the session behind this tab needs the user, pushed in like <see cref="Activity"/>.</summary>
+    [ObservableProperty]
+    private Accel.Metrics.AttentionKind _need;
+
+    /// <summary>The need the tab draws: only a running session tab draws one.</summary>
+    public Accel.Metrics.AttentionKind ShownNeed =>
+        Kind == TabKind.Session && !HasEnded ? Need : Accel.Metrics.AttentionKind.None;
+
+    partial void OnNeedChanged(Accel.Metrics.AttentionKind value) => NotifyActivityChanged();
+
     /// <summary>Whether the tab shows an activity indicator at all.</summary>
     public bool ShowsActivity => Kind == TabKind.Session && !HasEnded && Activity != Accel.Metrics.SessionActivity.None;
 
@@ -410,7 +420,13 @@ public sealed partial class TabViewModel : ObservableObject
     /// <summary>For XAML triggers: shown as idle.</summary>
     public bool IsIdle => ShowsActivity && Activity == Accel.Metrics.SessionActivity.Idle;
 
-    private string ActivitySuffix => IsWorking ? " Working." : IsRunningShell ? " Running a command." : IsIdle ? " Idle." : string.Empty;
+    private string ActivitySuffix => ShownNeed switch
+    {
+        Accel.Metrics.AttentionKind.Blocked => " Waiting for your answer.",
+        Accel.Metrics.AttentionKind.Failed => " Stopped on an error.",
+        Accel.Metrics.AttentionKind.Finished => " Finished, not yet viewed.",
+        _ => IsWorking ? " Working." : IsRunningShell ? " Running a command." : IsIdle ? " Idle." : string.Empty,
+    };
 
     /// <summary>Accessible description of the whole tab, for <c>AutomationProperties.Name</c>.</summary>
     public string AutomationDescription => Kind switch
@@ -431,6 +447,7 @@ public sealed partial class TabViewModel : ObservableObject
         OnPropertyChanged(nameof(IsWorking));
         OnPropertyChanged(nameof(IsIdle));
         OnPropertyChanged(nameof(IsRunningShell));
+        OnPropertyChanged(nameof(ShownNeed));
         OnPropertyChanged(nameof(AutomationDescription));
     }
 
