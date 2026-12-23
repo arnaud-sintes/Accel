@@ -265,6 +265,36 @@ public class SessionActivityTests : IDisposable
         return tree.Roots.Single().Sessions.Single(s => s.SessionId == sessionId);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASessionWhoseProcessIsGone_IsNoLongerLive_EvenWithoutSessionEnd(bool processStillRuns)
+    {
+        const string id = "killed";
+        string dir = Path.Combine(_root, "C--projects");
+        Directory.CreateDirectory(dir);
+        File.WriteAllLines(Path.Combine(dir, id + ".jsonl"), new[] { Prompt(), Assistant("end_turn") });
+        var state = new SessionState();
+        state.UpdateSessionSnapshot(new SessionSnapshot(
+            SessionId: id, ModelId: null, ModelDisplayName: null, EffortLevel: null, ContextWindowSize: null,
+            UsedTokens: null, UsedPercentage: null, RemainingPercentage: null, CostUsd: null, PayloadVersion: null,
+            ReceivedAtUtc: DateTime.UtcNow));
+        var statuses = new Dictionary<string, Accel.Orchestration.ClaudeSessionStatusSnapshot>
+        {
+            [id] = new(42, id, null, null, "idle", null),
+        };
+        bool running = true;
+        var builder = new RootsTreeBuilder(() => statuses, _ => running);
+        bool Live() => builder.Build(new[] { @"C:\projects" }, state, _root).Roots.Single().Sessions.Single().IsLive;
+        Assert.True(Live());
+
+        // A killed process, or one whose status file could not be read this once.
+        statuses.Clear();
+        running = processStillRuns;
+
+        Assert.Equal(processStillRuns, Live());
+    }
+
     [Fact]
     public void ALiveSessionMidTurn_IsReportedWorking()
     {

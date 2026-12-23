@@ -53,9 +53,19 @@ public sealed class RootsTreeBuilder
     private readonly ConcurrentDictionary<string, BackgroundTaskReader> _taskReaders = new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<IReadOnlyDictionary<string, ClaudeSessionStatusSnapshot>> _readStatuses;
 
+    // The process last seen running each session: a killed one sends no SessionEnd.
+    private readonly ConcurrentDictionary<string, int> _processBySession = new(StringComparer.Ordinal);
+    private readonly Func<int, bool> _isProcessRunning;
+
     /// <param name="readStatuses">Claude Code's live status files by session id; replaced by tests.</param>
-    public RootsTreeBuilder(Func<IReadOnlyDictionary<string, ClaudeSessionStatusSnapshot>>? readStatuses = null) =>
+    /// <param name="isProcessRunning">Replaced by tests.</param>
+    public RootsTreeBuilder(
+        Func<IReadOnlyDictionary<string, ClaudeSessionStatusSnapshot>>? readStatuses = null,
+        Func<int, bool>? isProcessRunning = null)
+    {
         _readStatuses = readStatuses ?? (() => ClaudeSessionStatusFile.ReadLiveBySession());
+        _isProcessRunning = isProcessRunning ?? ClaudeSessionStatusFile.IsProcessRunning;
+    }
 
     /// <summary>Number of distinct file paths with a permanently-cached head read. Test hook.</summary>
     public int HeadCacheCount => _headCache.Count;
@@ -249,6 +259,19 @@ public sealed class RootsTreeBuilder
         }
     }
 
+    // Only for a session whose process was seen: without status files, the hooks alone decide, as before.
+    private bool ProcessIsGone(string sessionId, IReadOnlyDictionary<string, ClaudeSessionStatusSnapshot> statuses)
+    {
+        if (statuses.TryGetValue(sessionId, out var status))
+        {
+            _processBySession[sessionId] = status.Pid;
+            return false;
+        }
+
+        // A status file that could not be read this once is not an exit: the process has to be gone too.
+        return _processBySession.TryGetValue(sessionId, out int pid) && !_isProcessRunning(pid);
+    }
+
     private SessionTreeDto? BuildSessionDto(
         string filePath,
         string projectDirName,
@@ -265,7 +288,7 @@ public sealed class RootsTreeBuilder
         if (state.TryGetSession(sessionId, out var found) && found is not null)
         {
             snapshot = found;
-            isLive = !found.Ended;
+            isLive = !found.Ended && !ProcessIsGone(sessionId, statuses);
         }
 
         // Name resolution order, highest to lowest priority (P1-T4b):

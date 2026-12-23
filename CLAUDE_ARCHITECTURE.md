@@ -650,6 +650,8 @@ and guarantees they don't outlive the app even across crashes.
   request without the secret of this start (`~/.claude/accel-endpoint-<port>.json`, sent as `X-Accel-Token`).
 - **`Orchestration.SessionStatusMonitor`** follows `~/.claude/sessions/<pid>.json` (watcher plus a 2 s poll) and
   knows `busy`, `idle`, `shell` and `waiting` (with `waitingFor`); anything else is unknown, never idle.
+  A session is also no longer live once the process last seen running it has exited, since a killed process
+  sends no `SessionEnd`.
   `TelemetryFeed` rebuilds on its changes. `accel doctor` compares the files with `claude agents --json`.
 - **"Needs you".** `Metrics.AttentionResolver` (pure) decides per live session: *blocked* when the status file says
   `waiting`; otherwise *finished* or *failed* while the waiting mark is set and nothing is working. The text comes from
