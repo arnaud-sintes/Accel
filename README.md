@@ -22,12 +22,13 @@ Add the folders you work in with **Add root**. Accel lists every Claude Code ses
 
 | Mark | Meaning |
 |---|---|
-| Turning arc | The session is working |
+| Turning arc | The session or a sub-agent is working |
+| Pulsing `>_` | Only a background command is still running |
 | Ring | The session is open and idle |
 | Amber dotted ring | The session is waiting for you |
 | Faded name | The session is closed |
 
-- A **collapsed folder** shows the same mark when a session inside it needs attention, is working or is idle.
+- A **collapsed folder** shows the same mark when a session inside it needs attention, is working, runs a command or is idle. The **agent graph** draws each running command and monitor as its own box.
 - Each session shows its **model, version and effort** level.
 - **Star** your favorite folders and filter the tree to them.
 - The filter box narrows the tree as you type.

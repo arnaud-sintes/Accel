@@ -1,5 +1,7 @@
 namespace Accel.App.ViewModels;
 
+using System;
+using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Accel.Cli;
 using Accel.Metrics;
@@ -11,6 +13,9 @@ public enum AgentGraphNodeRole
 {
     Parent,
     Child,
+
+    /// <summary>A background command or monitor of the focused session, laid out beside its sub-agents.</summary>
+    Task,
 }
 
 /// <summary>
@@ -56,6 +61,32 @@ public sealed partial class AgentGraphNodeViewModel : ObservableObject
         VisualState = SessionVisualStateResolver.Resolve(IsRunning, IsFocused);
         AutomationDescription = BuildAutomationDescription();
     }
+
+    /// <summary>The card of one background task. Its description and command are untrusted text, shown on one
+    /// line as they are.</summary>
+    public static AgentGraphNodeViewModel ForTask(BackgroundTaskDto task, string parentName, DateTime nowUtc)
+    {
+        string command = OneLine(task.Command);
+        string description = OneLine(task.Description);
+        long? durationMs = task.StartedAtUtc is { } started ? (long)Math.Max(0, (nowUtc - started).TotalMilliseconds) : null;
+        var columns = new MonitorRowColumns(task.TaskId, description.Length > 0 ? description : command, task.Kind, string.Empty, string.Empty, string.Empty);
+
+        var node = new AgentGraphNodeViewModel(
+            task.TaskId, AgentGraphNodeRole.Task, MonitorNodeState.Live, columns, durationMs, null,
+            isFocused: false, consumedTokensIsContextOnly: false, parentName: parentName);
+
+        string duration = MonitorTreeBuilder.FormatDuration(durationMs);
+        string kind = task.Kind == "monitor" ? "Monitor" : "Background command";
+        node.ShowEffortBars = false;
+        node.DetailText = command.Length > 0 ? $"{duration} · {command}" : duration;
+        node.TooltipText = $"{kind} {node.DisplayName} — running {duration}" + (command.Length > 0 ? $"\n{command}" : string.Empty);
+        node.AutomationDescription = $"{kind}: {node.DisplayName}, of session {parentName}. Running {duration}.";
+        return node;
+    }
+
+    private static string OneLine(string? text) =>
+        string.Join(' ', new string((text ?? string.Empty).Select(c => char.IsControl(c) ? ' ' : c).ToArray())
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>Stable id: the session id (parent) or agent id (child) - the same keys panel A uses.</summary>
     public string Key { get; }
@@ -108,7 +139,7 @@ public sealed partial class AgentGraphNodeViewModel : ObservableObject
 
     /// <summary>Whether the effort-ring badge should render for this card at all - false for a
     /// Haiku card (a model family with no effort concept, per <see cref="ModelEffortTable"/>).</summary>
-    public bool ShowEffortBars { get; }
+    public bool ShowEffortBars { get; private set; }
 
     /// <summary>The row's name, falling back to its type then its id - never blank.</summary>
     public string DisplayName { get; }
@@ -116,11 +147,11 @@ public sealed partial class AgentGraphNodeViewModel : ObservableObject
     /// <summary>"7m 04s · 148.2K · 12.3% of 1M (assumed)" - the section-6 formatted strings,
     /// unmodified, composed here (not in XAML) so the separator/ordering is one testable string and
     /// the em-dash "no data" case renders as "— · — · " rather than a blank strip.</summary>
-    public string DetailText { get; }
+    public string DetailText { get; private set; }
 
     /// <summary>A session node's tooltip ends with the context-only caveat (design doc §6.4/6.7/7.4);
     /// an agent node's does not, since an agent's <see cref="ConsumedTokens"/> is a genuine total.</summary>
-    public string TooltipText { get; }
+    public string TooltipText { get; private set; }
 
     public string AutomationDescription
     {

@@ -11,6 +11,9 @@ public enum SessionActivity
 
     /// <summary>The main agent or a sub-agent is working.</summary>
     Working,
+
+    /// <summary>No turn and no sub-agent, but a background command is still running.</summary>
+    Shell,
 }
 
 /// <summary>
@@ -22,6 +25,7 @@ public static class SessionActivityResolver
 {
     public const string WorkingWire = "working";
     public const string IdleWire = "idle";
+    public const string ShellWire = "shell";
 
     /// <param name="isLive">The session's process is running (not ended).</param>
     /// <param name="turn">The turn state read from the transcript's tail.</param>
@@ -61,10 +65,22 @@ public static class SessionActivityResolver
         };
     }
 
+    /// <summary>
+    /// Folds in the background commands. Claude Code's <c>shell</c> status means the turn is over and one still
+    /// runs; commands seen in the transcript turn an idle session into the same thing. A turn or a sub-agent in
+    /// work stays <see cref="SessionActivity.Working"/>.
+    /// </summary>
+    public static SessionActivity WithShells(SessionActivity activity, string? status, bool hasOpenTasks) =>
+        activity == SessionActivity.None ? activity
+        : status == Accel.Orchestration.ClaudeSessionStatusFile.StatusShell ? SessionActivity.Shell
+        : activity == SessionActivity.Idle && hasOpenTasks ? SessionActivity.Shell
+        : activity;
+
     public static string? ToWire(SessionActivity activity) => activity switch
     {
         SessionActivity.Working => WorkingWire,
         SessionActivity.Idle => IdleWire,
+        SessionActivity.Shell => ShellWire,
         _ => null,
     };
 
@@ -72,6 +88,7 @@ public static class SessionActivityResolver
     {
         WorkingWire => SessionActivity.Working,
         IdleWire => SessionActivity.Idle,
+        ShellWire => SessionActivity.Shell,
         _ => SessionActivity.None,
     };
 }

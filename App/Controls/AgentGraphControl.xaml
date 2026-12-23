@@ -152,6 +152,9 @@
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{Binding VisualState.ColorHex, Converter={StaticResource HexToBrush}}" />
                                     <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Role}" Value="Task">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
                                         <Trigger Property="controls:AccentSurface.IsOn" Value="True">
                                             <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
                                         </Trigger>
@@ -160,8 +163,30 @@
                             </TextBlock.Style>
                         </TextBlock>
 
+                        <!-- A background task has the shell mark where a session or agent has its glyph and model. -->
+                        <controls:ActivityIndicator Grid.Row="0" Grid.Column="0" Margin="0,0,8,0">
+                            <controls:ActivityIndicator.Style>
+                                <Style TargetType="controls:ActivityIndicator">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Role}" Value="Task">
+                                            <Setter Property="State" Value="Shell" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </controls:ActivityIndicator.Style>
+                        </controls:ActivityIndicator>
+
                         <!-- Model badge: letter-in-chip, reused verbatim from panel A. -->
                         <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,0,6,0">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Role}" Value="Task">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
                             <Border Width="18" Height="18" CornerRadius="4">
                                 <Border.Style>
                                     <Style TargetType="Border">
@@ -250,7 +275,7 @@
                 <!-- §7.5: 0 live agents - the parent renders alone, this hint sits where the first
                      child column would begin, vertically centred, so the empty branch reads as
                      "nothing here yet" rather than a broken layout. -->
-                <TextBlock Text="No sub-agents running"
+                <TextBlock Text="No sub-agents or commands running"
                            Margin="244,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left"
                            AutomationProperties.LiveSetting="Polite" Visibility="Collapsed">
                     <TextBlock.Style>

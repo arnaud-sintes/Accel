@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json.Serialization;
+using Accel.Orchestration;
 using Accel.Server;
 
 namespace Accel.Metrics;
@@ -48,6 +49,13 @@ public sealed class RootsTreeBuilder
     private readonly ConcurrentDictionary<string, AgentStartCacheEntry> _agentStartCache = new(StringComparer.Ordinal);
 
     private sealed record AgentStartCacheEntry(DateTime? StartedAtUtc, DateTime LastAttemptUtc);
+
+    private readonly ConcurrentDictionary<string, BackgroundTaskReader> _taskReaders = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Func<IReadOnlyDictionary<string, ClaudeSessionStatusSnapshot>> _readStatuses;
+
+    /// <param name="readStatuses">Claude Code's live status files by session id; replaced by tests.</param>
+    public RootsTreeBuilder(Func<IReadOnlyDictionary<string, ClaudeSessionStatusSnapshot>>? readStatuses = null) =>
+        _readStatuses = readStatuses ?? (() => ClaudeSessionStatusFile.ReadLiveBySession());
 
     /// <summary>Number of distinct file paths with a permanently-cached head read. Test hook.</summary>
     public int HeadCacheCount => _headCache.Count;
@@ -107,6 +115,7 @@ public sealed class RootsTreeBuilder
             sessionsByRoot[root] = new List<SessionTreeDto>();
         }
 
+        var statuses = _readStatuses();
         var unattributedSessions = new List<SessionTreeDto>();
         var allSessionIds = new HashSet<string>(StringComparer.Ordinal);
 
@@ -127,7 +136,7 @@ public sealed class RootsTreeBuilder
                         SessionTreeDto? sessionDto = null;
                         try
                         {
-                            sessionDto = BuildSessionDto(file, projectDirName, state, sessionOverrides, nowUtc);
+                            sessionDto = BuildSessionDto(file, projectDirName, state, sessionOverrides, statuses, nowUtc);
                         }
                         catch
                         {
@@ -243,6 +252,7 @@ public sealed class RootsTreeBuilder
         string projectDirName,
         SessionState state,
         IReadOnlyDictionary<string, SessionOverride> sessionOverrides,
+        IReadOnlyDictionary<string, ClaudeSessionStatusSnapshot> statuses,
         DateTime nowUtc)
     {
         string sessionId = Path.GetFileNameWithoutExtension(filePath);
@@ -400,11 +410,16 @@ public sealed class RootsTreeBuilder
         // Working / idle, for a running session only (sub-agents are folded in by AttachAgents, which is where
         // they become known). Reads the same cached tail the name and historical metrics come from.
         SessionActivity activity = SessionActivity.None;
+        BackgroundTaskDto[] backgroundTasks = Array.Empty<BackgroundTaskDto>();
         if (isLive)
         {
             var tailSummary = GetTailSummaryCached(filePath, out DateTime transcriptLastWriteUtc);
             activity = SessionActivityResolver.Resolve(
                 isLive, tailSummary.Turn, snapshot?.WaitingSinceUtc, transcriptLastWriteUtc, hasLiveAgents: false);
+
+            statuses.TryGetValue(sessionId, out var status);
+            backgroundTasks = OpenTasks(filePath, status);
+            activity = SessionActivityResolver.WithShells(activity, status?.Status, backgroundTasks.Length > 0);
         }
 
         return new SessionTreeDto(
@@ -434,7 +449,27 @@ public sealed class RootsTreeBuilder
             McpUsage: mcpUsage,
             SkillUsage: skillUsage,
             WaitingSinceUtc: snapshot?.WaitingSinceUtc,
-            Activity: SessionActivityResolver.ToWire(activity));
+            Activity: SessionActivityResolver.ToWire(activity),
+            BackgroundTasks: backgroundTasks);
+    }
+
+    /// <summary>
+    /// The background commands still running for a session. "idle" from Claude Code means there are none,
+    /// whatever the transcript was never told; and a command of an earlier process of a resumed session died
+    /// with that process.
+    /// </summary>
+    private BackgroundTaskDto[] OpenTasks(string filePath, ClaudeSessionStatusSnapshot? status)
+    {
+        if (status?.Status == ClaudeSessionStatusFile.StatusIdle)
+        {
+            return Array.Empty<BackgroundTaskDto>();
+        }
+
+        DateTime since = status?.StartedAt is { } millis ? DateTimeOffset.FromUnixTimeMilliseconds(millis).UtcDateTime : default;
+        return _taskReaders.GetOrAdd(filePath, _ => new BackgroundTaskReader()).Read(filePath)
+            .Where(t => t.StartedAtUtc is null || t.StartedAtUtc >= since)
+            .Select(t => new BackgroundTaskDto(t.TaskId, t.Kind, t.Description, t.Command, t.StartedAtUtc))
+            .ToArray();
     }
 
     // Sorted by count descending, then name ascending, per project-ui.md's display convention
@@ -813,7 +848,16 @@ public sealed record SessionTreeDto(
     [property: JsonPropertyName("waiting_since_utc")] DateTime? WaitingSinceUtc = null,
     // "working" while the main agent or a sub-agent is busy, "idle" while the session waits for the next
     // prompt, null for a session that is not running. See SessionActivityResolver.
-    [property: JsonPropertyName("activity")] string? Activity = null);
+    [property: JsonPropertyName("activity")] string? Activity = null,
+    [property: JsonPropertyName("background_tasks")] BackgroundTaskDto[]? BackgroundTasks = null);
+
+/// <summary>One background command or monitor still running for a live session.</summary>
+public sealed record BackgroundTaskDto(
+    [property: JsonPropertyName("task_id")] string TaskId,
+    [property: JsonPropertyName("kind")] string Kind,
+    [property: JsonPropertyName("description")] string Description,
+    [property: JsonPropertyName("command")] string Command,
+    [property: JsonPropertyName("started_at_utc")] DateTime? StartedAtUtc = null);
 
 /// <summary>One MCP tool or Skill's hit count for a live session - see
 /// <see cref="SessionState.GetToolUsage"/>.</summary>

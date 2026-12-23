@@ -1204,6 +1204,9 @@
                                                                 <DataTrigger Binding="{Binding ShownActivity}" Value="Working">
                                                                         <Setter Property="Visibility" Value="Hidden" />
                                                                     </DataTrigger>
+                                                                <DataTrigger Binding="{Binding ShownActivity}" Value="Shell">
+                                                                    <Setter Property="Visibility" Value="Hidden" />
+                                                                </DataTrigger>
                                                                 </Style.Triggers>
                                                         </Style>
                                                     </TextBlock.Style>

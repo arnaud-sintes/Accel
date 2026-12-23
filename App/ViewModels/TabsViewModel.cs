@@ -394,10 +394,15 @@ public sealed partial class TabViewModel : ObservableObject
     /// <summary>Whether the tab shows an activity indicator at all.</summary>
     public bool ShowsActivity => Kind == TabKind.Session && !HasEnded && Activity != Accel.Metrics.SessionActivity.None;
 
-    /// <summary>What the tab's indicator shows: only <see cref="Accel.Metrics.SessionActivity.Working"/>, for a
-    /// running session tab. An idle session has no tab icon (panel A keeps the idle ring).</summary>
+    /// <summary>What the tab's indicator shows, for a running session tab: working, or a command still running.
+    /// An idle session has no tab icon (panel A keeps the idle ring).</summary>
     public Accel.Metrics.SessionActivity ShownActivity =>
-        IsWorking ? Accel.Metrics.SessionActivity.Working : Accel.Metrics.SessionActivity.None;
+        IsWorking ? Accel.Metrics.SessionActivity.Working
+        : IsRunningShell ? Accel.Metrics.SessionActivity.Shell
+        : Accel.Metrics.SessionActivity.None;
+
+    /// <summary>Shown as running a background command only.</summary>
+    public bool IsRunningShell => ShowsActivity && Activity == Accel.Metrics.SessionActivity.Shell;
 
     /// <summary>For XAML triggers: shown as working.</summary>
     public bool IsWorking => ShowsActivity && Activity == Accel.Metrics.SessionActivity.Working;
@@ -405,7 +410,7 @@ public sealed partial class TabViewModel : ObservableObject
     /// <summary>For XAML triggers: shown as idle.</summary>
     public bool IsIdle => ShowsActivity && Activity == Accel.Metrics.SessionActivity.Idle;
 
-    private string ActivitySuffix => IsWorking ? " Working." : IsIdle ? " Idle." : string.Empty;
+    private string ActivitySuffix => IsWorking ? " Working." : IsRunningShell ? " Running a command." : IsIdle ? " Idle." : string.Empty;
 
     /// <summary>Accessible description of the whole tab, for <c>AutomationProperties.Name</c>.</summary>
     public string AutomationDescription => Kind switch
@@ -425,6 +430,7 @@ public sealed partial class TabViewModel : ObservableObject
         OnPropertyChanged(nameof(ShownActivity));
         OnPropertyChanged(nameof(IsWorking));
         OnPropertyChanged(nameof(IsIdle));
+        OnPropertyChanged(nameof(IsRunningShell));
         OnPropertyChanged(nameof(AutomationDescription));
     }
 
@@ -1158,11 +1164,9 @@ public sealed partial class TabsViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Flips <paramref name="tab"/>'s <see cref="TabViewModel.IsPreviewMode"/> - the FILE/GIT tab
     /// header's markdown-preview toggle button (only visible when
-    /// <see cref="TabViewModel.IsMarkdown"/>). If <paramref name="tab"/> is the currently selected
-    /// tab, re-renders it immediately through the same <see cref="ShowFileAsync"/> hook/error-swallowing
-    /// posture <see cref="OnSelectedTabChanged"/> already uses for a file/git-change tab, rather than
-    /// duplicating that logic here - a tab that is not currently selected just has its flag flipped for
-    /// whenever it is next shown.
+    /// <see cref="TabViewModel.IsMarkdown"/>). The tab whose button was clicked is the one shown: the
+    /// selected tab is re-rendered through <see cref="ShowFileAsync"/>, any other one is selected, which
+    /// renders it the same way. A button inside a tab header does not select the tab by itself.
     /// </summary>
     [RelayCommand]
     public void ToggleMarkdownPreview(TabViewModel? tab)
@@ -1177,6 +1181,10 @@ public sealed partial class TabsViewModel : ObservableObject, IDisposable
         if (ReferenceEquals(SelectedTab, tab))
         {
             LastAttach = ShowFileSafelyAsync(tab);
+        }
+        else
+        {
+            SelectedTab = tab;
         }
     }
 

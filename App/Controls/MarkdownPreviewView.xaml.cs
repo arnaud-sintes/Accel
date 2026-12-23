@@ -7,6 +7,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using Accel.App.Services;
 using Microsoft.Web.WebView2.Core;
 
 /// <summary>
@@ -29,6 +30,7 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
     private const string HostPrefix = "accel-doc-";
 
     private Task? _initialization;
+    private bool _browserUsed;
 
     // One host name per folder, so two projects' "images/logo.png" never share a cache entry.
     private readonly Dictionary<string, string> _mappedHosts = new(StringComparer.OrdinalIgnoreCase);
@@ -41,10 +43,9 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
 
     /// <summary>
     /// Completes once <c>CoreWebView2</c> is initialized, starting that initialization on first
-    /// access - awaited by <see cref="RenderAsync"/> before it navigates. The null-coalescing
-    /// assignment below makes this idempotent: only the first access ever calls
-    /// <see cref="InitializeAsync"/>, same as <see cref="TerminalView.Initialization"/>'s
-    /// once-only <c>Loaded -= OnLoaded</c> pattern.
+    /// access - awaited by <see cref="RenderAsync"/> before it navigates. The
+    /// check below makes this idempotent: only the first access calls <see cref="InitializeAsync"/>,
+    /// and then only the first one after a process died or an initialization failed.
     ///
     /// <para><b>Caller must make this control visible/laid-out before awaiting this for the first
     /// time.</b> Unlike <see cref="TerminalView"/> (whose host starts <c>Visibility="Visible"</c> -
@@ -58,10 +59,18 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
     /// regardless, so there is no extra flicker, just the same "blank pane until content loads" gap
     /// <see cref="TerminalView"/>'s own <c>DefaultBackgroundColor</c> fix already accepts.</para>
     /// </summary>
-    public Task Initialization => _initialization ??= InitializeAsync();
+    public Task Initialization =>
+        _initialization is null or { IsFaulted: true } ? _initialization = InitializeAsync() : _initialization;
 
     private async Task InitializeAsync()
     {
+        if (_browserUsed)
+        {
+            Browser = WebView2ProcessRecovery.ReplaceControl(Browser);
+        }
+
+        _browserUsed = true;
+
         var userDataFolder = WebView2UserDataFolder();
         Directory.CreateDirectory(userDataFolder);
 
@@ -85,17 +94,17 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
 
     /// <summary>
     /// <c>CoreWebView2.ProcessFailed</c> handler - same reasoning as
-    /// <see cref="TerminalView.OnProcessFailed"/>: a resume-from-sleep GPU/display-driver reset
-    /// can kill this control's out-of-process browser/render/GPU process, and without this,
-    /// <see cref="_initialization"/> would stay completed forever, so the next
-    /// <see cref="RenderAsync"/> call would navigate a defunct <c>CoreWebView2</c>. Unlike
-    /// <see cref="TerminalView"/> there is no live session state to re-attach - dropping
-    /// <see cref="_initialization"/> is enough; the next <see cref="RenderAsync"/> call's
-    /// <see cref="Initialization"/> access re-runs <see cref="InitializeAsync"/> from scratch and
-    /// re-navigates with whatever markdown it's given at that point.
+    /// <see cref="TerminalView.OnProcessFailed"/>: without this, <see cref="_initialization"/> would stay
+    /// completed forever after the browser or render process died, so the next <see cref="RenderAsync"/> call
+    /// would navigate a defunct <c>CoreWebView2</c>. Unlike <see cref="TerminalView"/> there is no live
+    /// session state to re-attach - dropping <see cref="_initialization"/> is enough; the next
+    /// <see cref="RenderAsync"/> call's <see cref="Initialization"/> access re-runs
+    /// <see cref="InitializeAsync"/> on a new control and navigates it to whatever markdown it's given at
+    /// that point.
     /// </summary>
     private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
+        UiPerf.Log($"markdown preview browser: {e.ProcessFailedKind} ({e.Reason})");
         if (WebView2ProcessRecovery.RequiresReinitialization(e.ProcessFailedKind))
         {
             _initialization = null;
@@ -127,6 +136,16 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
         await Initialization;
         _baseUrl = MapDocumentFolder(documentPath, projectPath);
         Browser.CoreWebView2.NavigateToString(BuildHtmlDocument(bodyHtml, _baseUrl));
+    }
+
+    /// <summary>Blanks the page, so the previous document is never shown under another one's tab while this
+    /// one loads, or if it fails to. Nothing to do before the browser exists.</summary>
+    public void Clear()
+    {
+        if (_initialization is { IsCompletedSuccessfully: true })
+        {
+            Browser.CoreWebView2.NavigateToString(BuildHtmlDocument(string.Empty));
+        }
     }
 
     /// <summary>

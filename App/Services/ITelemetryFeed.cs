@@ -138,6 +138,9 @@ public sealed class TelemetryFeed : ITelemetryFeed
     private readonly bool _buildOffUiThread;
 
     private FileSystemWatcher? _fileWatcher;
+
+    // Claude Code's session status files: a command ending changes "shell" to "idle" and nothing else.
+    private FileSystemWatcher? _statusWatcher;
     private bool _started;
     private bool _disposed;
 
@@ -186,6 +189,7 @@ public sealed class TelemetryFeed : ITelemetryFeed
 
         _source.Changed += OnSourceChanged;
         _fileWatcher = TryCreateProjectsWatcher();
+        _statusWatcher = TryCreateStatusWatcher();
 
         // Publish immediately rather than waiting for the first change signal, so the panel isn't
         // blank the first time it is shown (MonitorForm.OnLoad's direct RefreshAndRender call).
@@ -326,6 +330,30 @@ public sealed class TelemetryFeed : ITelemetryFeed
         SnapshotAvailable?.Invoke(snapshot);
     }
 
+    private FileSystemWatcher? TryCreateStatusWatcher()
+    {
+        try
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "sessions");
+            if (!Directory.Exists(dir))
+            {
+                return null;
+            }
+
+            var watcher = new FileSystemWatcher(dir, "*.json") { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite };
+            watcher.Changed += OnProjectsDirChanged;
+            watcher.Created += OnProjectsDirChanged;
+            watcher.Deleted += OnProjectsDirChanged;
+            watcher.Renamed += OnProjectsDirChanged;
+            watcher.EnableRaisingEvents = true;
+            return watcher;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private FileSystemWatcher? TryCreateProjectsWatcher()
     {
         try
@@ -370,6 +398,9 @@ public sealed class TelemetryFeed : ITelemetryFeed
         {
             _source.Changed -= OnSourceChanged;
         }
+
+        _statusWatcher?.Dispose();
+        _statusWatcher = null;
 
         if (_fileWatcher is not null)
         {

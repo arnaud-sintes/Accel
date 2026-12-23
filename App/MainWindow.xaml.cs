@@ -3020,6 +3020,7 @@ public partial class MainWindow : Window
         // No extra flicker from reordering this ahead of content being ready: the pane was always
         // going to end up shown here regardless.
         ShowMarkdownPreviewPane();
+        MarkdownPreview.Clear();
 
         string content;
         if (_fileEditBuffers.TryGetValue(tab.TabId, out var buffer))
@@ -3038,8 +3039,19 @@ public partial class MainWindow : Window
             }
         }
 
-        string bodyHtml = Controls.MarkdownPreviewView.RenderMarkdown(content);
-        await MarkdownPreview.RenderAsync(bodyHtml, tab.TabId, tab.ProjectPath).ConfigureAwait(true);
+        try
+        {
+            string bodyHtml = Controls.MarkdownPreviewView.RenderMarkdown(content);
+            await MarkdownPreview.RenderAsync(bodyHtml, tab.TabId, tab.ProjectPath).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            UiPerf.Log($"markdown preview failed: {ex.Message}");
+
+            // Said on the page: a silent failure leaves a blank pane with nothing to report.
+            var message = System.Net.WebUtility.HtmlEncode($"Could not render {tab.TabId}: {ex.Message}");
+            await MarkdownPreview.RenderAsync($"<p>{message}</p>").ConfigureAwait(true);
+        }
     }
 
     /// <summary>

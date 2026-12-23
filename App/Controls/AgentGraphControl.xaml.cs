@@ -92,7 +92,7 @@ public partial class AgentGraphControl : UserControl
             return;
         }
 
-        var children = nodes.Where(n => n.Role == AgentGraphNodeRole.Child).ToArray();
+        var children = nodes.Where(n => n.Role != AgentGraphNodeRole.Parent).ToArray();
         double height = ActualHeight > 0 ? ActualHeight : MinHeight;
         var result = AgentGraphLayout.Compute(children.Length, height);
 

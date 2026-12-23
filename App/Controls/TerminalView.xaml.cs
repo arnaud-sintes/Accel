@@ -52,6 +52,7 @@ public partial class TerminalView : UserControl, IDisposable
     private TaskCompletionSource initializationTcs =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    private bool _browserUsed;
     private string? _attachedTabId;
     private int _attachedWebSocketPort;
 
@@ -109,8 +110,8 @@ public partial class TerminalView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// <c>CoreWebView2.ProcessFailed</c> handler: a resume-from-sleep GPU/display-driver reset can
-    /// kill WebView2's out-of-process browser/render/GPU process outright, with nothing else in
+    /// <c>CoreWebView2.ProcessFailed</c> handler: a resume from sleep can
+    /// kill WebView2's out-of-process browser/render process outright, with nothing else in
     /// Accel ever detecting it - <see cref="initializationTcs"/> was a one-shot
     /// <see cref="TaskCompletionSource"/> that, without this, stayed completed forever, so every
     /// later <see cref="AttachPtyAsync"/>/<see cref="DetachPtyAsync"/> call would sail past
@@ -118,12 +119,13 @@ public partial class TerminalView : UserControl, IDisposable
     /// <c>CoreWebView2</c>. For a failure kind that actually requires it
     /// (<see cref="WebView2ProcessRecovery.RequiresReinitialization"/>), replace
     /// <see cref="initializationTcs"/> with a fresh one and rerun <see cref="InitializeAsync"/>
-    /// from scratch (new environment, new navigation); if a session was attached at the time,
+    /// from scratch (new control, new environment, new navigation); if a session was attached at the time,
     /// re-attach it once the page is back, since the fresh navigation lost xterm.js's in-page
     /// state along with the process.
     /// </summary>
     private async void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
+        UiPerf.Log($"terminal browser: {e.ProcessFailedKind} ({e.Reason})");
         if (!WebView2ProcessRecovery.RequiresReinitialization(e.ProcessFailedKind))
         {
             return;
@@ -131,6 +133,9 @@ public partial class TerminalView : UserControl, IDisposable
 
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         initializationTcs = tcs;
+
+        // Out of the event first: the control raising it is about to be disposed.
+        await System.Windows.Threading.Dispatcher.Yield();
         await CompleteInitializationAsync(tcs);
 
         if (tcs.Task.IsCompletedSuccessfully && _attachedTabId is { } tabId)
@@ -152,6 +157,13 @@ public partial class TerminalView : UserControl, IDisposable
 
     private async Task InitializeAsync()
     {
+        if (_browserUsed)
+        {
+            Browser = WebView2ProcessRecovery.ReplaceControl(Browser);
+        }
+
+        _browserUsed = true;
+
         var userDataFolder = WebView2UserDataFolder();
         Directory.CreateDirectory(userDataFolder);
 
@@ -188,8 +200,7 @@ public partial class TerminalView : UserControl, IDisposable
             options: environmentOptions);
         await Browser.EnsureCoreWebView2Async(environment);
 
-        // Re-subscribed on every (re-)initialization, since EnsureCoreWebView2Async can hand back
-        // a brand new CoreWebView2 instance after a prior one's process died - see OnProcessFailed.
+        // Re-subscribed on every (re-)initialization, which has a new control - see OnProcessFailed.
         Browser.CoreWebView2.ProcessFailed += OnProcessFailed;
 
         // Chromium's built-in page zoom (Ctrl+= / Ctrl+- / Ctrl+0 / Ctrl+wheel, on by default in

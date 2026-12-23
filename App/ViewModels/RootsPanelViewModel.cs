@@ -137,7 +137,7 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
 
     /// <summary>
     /// What a collapsed folder says about the sessions it hides: idle (amber) when one is waiting for the user,
-    /// else working when one is busy, else idle when one is waiting for its next prompt, else nothing. An
+    /// else working when one is busy, else a command still running, else idle when one is waiting for its next prompt, else nothing. An
     /// expanded folder shows nothing, its rows speak for themselves.
     /// </summary>
     public SessionActivity FolderActivity
@@ -156,6 +156,7 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
 
             var sessions = SessionsInTree.ToList();
             return sessions.Any(n => n.Activity == SessionActivity.Working) ? SessionActivity.Working
+                : sessions.Any(n => n.Activity == SessionActivity.Shell) ? SessionActivity.Shell
                 : sessions.Any(n => n.Activity == SessionActivity.Idle) ? SessionActivity.Idle
                 : SessionActivity.None;
         }
@@ -390,6 +391,7 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
         string activity = Activity switch
         {
             SessionActivity.Working => " Working.",
+            SessionActivity.Shell => " Running a command.",
             SessionActivity.Idle => " Idle.",
             _ => string.Empty,
         };
@@ -433,6 +435,10 @@ public sealed partial class RootsPanelNodeViewModel : ObservableObject
         if (Activity == SessionActivity.Working)
         {
             tooltip += " — working";
+        }
+        else if (Activity == SessionActivity.Shell)
+        {
+            tooltip += " — running a command";
         }
         else if (Activity == SessionActivity.Idle)
         {

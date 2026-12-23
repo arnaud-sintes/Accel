@@ -2,33 +2,51 @@ namespace Accel.App.Controls;
 
 using System;
 using System.Threading.Tasks;
+using System.Windows.Controls;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 
 /// <summary>
-/// Shared by <see cref="TerminalView"/> and <see cref="MarkdownPreviewView"/> - both host a
-/// long-lived, panel-singleton WebView2 control that can outlive many attach/render calls, so both
-/// need the same two defenses against a post-resume GPU/display-driver reset killing the
-/// out-of-process browser: recognizing which <see cref="CoreWebView2.ProcessFailed"/> kinds mean
-/// <c>CoreWebView2</c> itself is no longer usable, and bounding an awaited WebView2 call so a
-/// wedged (but not yet <c>ProcessFailed</c>-reported) process can't hang the caller forever.
+/// Shared by <see cref="TerminalView"/>, <see cref="MarkdownPreviewView"/> and <see cref="PreviewView"/> -
+/// each hosts a long-lived, panel-singleton WebView2 control that can outlive many attach/render calls, so
+/// they need the same defenses against one of its processes dying: recognizing which
+/// <see cref="CoreWebView2.ProcessFailed"/> kinds mean the control has to be started over, starting it over
+/// (<see cref="ReplaceControl"/>), and bounding an awaited WebView2 call so a wedged (but not yet
+/// <c>ProcessFailed</c>-reported) process can't hang the caller forever.
 /// </summary>
 internal static class WebView2ProcessRecovery
 {
     /// <summary>
-    /// Whether <paramref name="kind"/> means the browser's own process, a render process, or the
-    /// GPU process died or stopped responding - i.e. the existing <c>CoreWebView2</c> is no longer
-    /// usable and the control needs to re-run its initialization (a fresh
-    /// <c>CoreWebView2Environment</c>/<c>EnsureCoreWebView2Async</c>) rather than assume its
-    /// one-shot "initialized" state still holds.
+    /// Whether <paramref name="kind"/> means the browser's own process or the page's render process died or
+    /// stopped responding, so the page is gone and the control has to be started over.
+    ///
+    /// <para>Not the GPU process: the browser restarts it by itself, and the page and <c>CoreWebView2</c>
+    /// carry on. A display driver can crash it at any time, even while the first page loads.</para>
     /// </summary>
     public static bool RequiresReinitialization(CoreWebView2ProcessFailedKind kind) => kind switch
     {
         CoreWebView2ProcessFailedKind.BrowserProcessExited => true,
         CoreWebView2ProcessFailedKind.RenderProcessExited => true,
         CoreWebView2ProcessFailedKind.RenderProcessUnresponsive => true,
-        CoreWebView2ProcessFailedKind.GpuProcessExited => true,
         _ => false,
     };
+
+    /// <summary>
+    /// Puts a new control in the place of <paramref name="browser"/> and returns it. A WebView2 control can only
+    /// be initialized once: a second <c>EnsureCoreWebView2Async</c>, with a new environment, throws. Starting
+    /// over therefore always takes a new control, never the old one again.
+    /// </summary>
+    public static WebView2 ReplaceControl(WebView2 browser)
+    {
+        var siblings = ((Panel)browser.Parent).Children;
+        int index = siblings.IndexOf(browser);
+        siblings.RemoveAt(index);
+        browser.Dispose();
+
+        var replacement = new WebView2();
+        siblings.Insert(index, replacement);
+        return replacement;
+    }
 
     /// <summary>
     /// Awaits <paramref name="task"/>, throwing <see cref="TimeoutException"/> instead of hanging

@@ -462,6 +462,11 @@ and guarantees they don't outlive the app even across crashes.
   loaded, even with Windows animations off; the state is also in the tooltip and the automation name. Known limit:
   a pending permission prompt looks like a tool call still running (working), since only a Notification hook
   would tell them apart.
+  **Background commands** (`SessionActivity.Shell`, a pulsing `>_`). `ClaudeSessionStatusFile.ReadLiveBySession`
+  gives Claude Code's own status: `shell` means no turn, a command still running. `BackgroundTaskReader` follows
+  each live transcript for the tasks themselves (`SessionTreeDto.BackgroundTasks`, the agent graph's task cards);
+  `idle` clears them, and tasks older than the process are ignored. `TelemetryFeed` watches the status folder,
+  since a command ending may change nothing else.
 - **`ITelemetryFeed`** — production stack: `EventServerTelemetrySource` wraps the in-process `EventServer`
   and calls the *same* `RootsTreeBuilder.Build` the Kestrel `/roots/tree` route calls (guaranteeing the UI
   and the HTTP route render byte-identical trees, with zero HTTP round-trip for the UI). `TelemetryFeed`

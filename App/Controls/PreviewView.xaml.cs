@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using Accel.App.Services;
 using Accel.Cli;
 using Microsoft.Web.WebView2.Core;
 
@@ -23,6 +24,7 @@ public partial class PreviewView : UserControl, IDisposable
     private readonly HashSet<string> _used = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _reload;
     private Task? _initialization;
+    private bool _browserUsed;
     private FileSystemWatcher? _watcher;
     private string? _folder;
 
@@ -44,7 +46,7 @@ public partial class PreviewView : UserControl, IDisposable
     /// cannot start inside a collapsed panel.</summary>
     public async Task ShowAsync(string path)
     {
-        await (_initialization ??= InitializeAsync());
+        await (_initialization is null or { IsFaulted: true } ? _initialization = InitializeAsync() : _initialization);
 
         if (string.Equals(CurrentPath, path, StringComparison.OrdinalIgnoreCase))
         {
@@ -73,6 +75,13 @@ public partial class PreviewView : UserControl, IDisposable
 
     private async Task InitializeAsync()
     {
+        if (_browserUsed)
+        {
+            Browser = WebView2ProcessRecovery.ReplaceControl(Browser);
+        }
+
+        _browserUsed = true;
+
         var userDataFolder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "accel-webview2-artifacts");
         Directory.CreateDirectory(userDataFolder);
@@ -95,6 +104,7 @@ public partial class PreviewView : UserControl, IDisposable
         core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
         core.ProcessFailed += (_, e) =>
         {
+            UiPerf.Log($"preview browser: {e.ProcessFailedKind} ({e.Reason})");
             if (WebView2ProcessRecovery.RequiresReinitialization(e.ProcessFailedKind))
             {
                 _initialization = null;

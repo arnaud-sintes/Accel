@@ -18,13 +18,15 @@ using System.Text.Json;
 /// <param name="Status">The raw status literal (e.g. <see cref="ClaudeSessionStatusFile.StatusIdle"/>/
 /// <see cref="ClaudeSessionStatusFile.StatusBusy"/>), if present.</param>
 /// <param name="UpdatedAt">The file's own <c>updatedAt</c> epoch-millis field, if present.</param>
+/// <param name="StartedAt">When the process started, epoch millis, if present.</param>
 public sealed record ClaudeSessionStatusSnapshot(
     int Pid,
     string? SessionId,
     string? Name,
     string? NameSource,
     string? Status,
-    long? UpdatedAt);
+    long? UpdatedAt,
+    long? StartedAt = null);
 
 /// <summary>
 /// Tolerant reader for <c>~/.claude/sessions/&lt;pid&gt;.json</c>. Matches this codebase's established
@@ -44,6 +46,62 @@ public static class ClaudeSessionStatusFile
 
     /// <summary>The literal Claude Code writes to the <c>status</c> field while processing a turn.</summary>
     public const string StatusBusy = "busy";
+
+    /// <summary>No turn is running, but a background command still is.</summary>
+    public const string StatusShell = "shell";
+
+    /// <summary>
+    /// Every status file of a process that is still running, by session id; the newest wins when two claim one
+    /// session. A killed process leaves its file behind, hence the check.
+    /// </summary>
+    public static IReadOnlyDictionary<string, ClaudeSessionStatusSnapshot> ReadLiveBySession(
+        string? homeDirOverride = null, Func<int, bool>? isRunning = null)
+    {
+        var result = new Dictionary<string, ClaudeSessionStatusSnapshot>(StringComparer.Ordinal);
+        isRunning ??= IsProcessRunning;
+        try
+        {
+            string? dir = Path.GetDirectoryName(DefaultPath(0, homeDirOverride));
+            if (dir is null || !Directory.Exists(dir))
+            {
+                return result;
+            }
+
+            foreach (string file in Directory.EnumerateFiles(dir, "*.json"))
+            {
+                if (int.TryParse(Path.GetFileNameWithoutExtension(file), out int pid)
+                    && TryRead(pid, homeDirOverride) is { SessionId: { Length: > 0 } sessionId } snapshot
+                    && (!result.TryGetValue(sessionId, out var other) || (snapshot.UpdatedAt ?? 0) > (other.UpdatedAt ?? 0))
+                    && isRunning(pid))
+                {
+                    result[sessionId] = snapshot;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Unreadable folder: nothing is known.
+        }
+
+        return result;
+    }
+
+    private static bool IsProcessRunning(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return true; // It exists but cannot be queried.
+        }
+    }
 
     /// <summary>The default on-disk location for one pid's status file.</summary>
     public static string DefaultPath(int pid, string? homeDirOverride = null) =>
@@ -88,7 +146,8 @@ public static class ClaudeSessionStatusFile
                 GetString(root, "name"),
                 GetString(root, "nameSource"),
                 GetString(root, "status"),
-                GetLong(root, "updatedAt"));
+                GetLong(root, "updatedAt"),
+                GetLong(root, "startedAt"));
         }
         catch
         {

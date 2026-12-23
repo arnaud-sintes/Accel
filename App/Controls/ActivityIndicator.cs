@@ -8,10 +8,12 @@ using System.Windows.Media.Animation;
 using Accel.Metrics;
 
 /// <summary>
-/// The small working / idle badge shown on a session row in panel A, and on its tab in panel C while working.
+/// The small working / shell / idle badge shown on a session row in panel A, and on its tab in panel C while
+/// something runs.
 ///
 /// <list type="bullet">
 /// <item><b>Working</b> - a sky-blue three-quarter ring that turns.</item>
+/// <item><b>Shell</b> - a violet <c>&gt;_</c> prompt that pulses: only a background command is running.</item>
 /// <item><b>Idle</b> - a still, hollow, muted ring (the session is waiting for its next prompt).</item>
 /// <item><b>None</b> - collapsed, takes no room.</item>
 /// </list>
@@ -49,11 +51,15 @@ public sealed class ActivityIndicator : FrameworkElement
     private static readonly Pen OnAccentWorkingPen = MakePen(Color.FromRgb(0x0B, 0x10, 0x1B), roundCaps: true);
     private static readonly Pen OnAccentIdlePen = MakePen(Color.FromRgb(0x0B, 0x10, 0x1B), roundCaps: false);
     private static readonly Pen AttentionPen = MakePen(Color.FromRgb(0xF6, 0xE0, 0x8C), roundCaps: false);
+    private static readonly Pen ShellPen = MakePen(Color.FromRgb(0xC9, 0xB6, 0xF2), roundCaps: true);
+    private static readonly Pen OnAccentShellPen = MakePen(Color.FromRgb(0x0B, 0x10, 0x1B), roundCaps: true);
+    private static readonly Geometry PromptGeometry = MakePrompt();
     private static readonly Geometry RingGeometry = MakeRing();
     private static readonly Geometry ArcGeometry = MakeArc();
 
     private readonly RotateTransform _rotation = new();
     private bool _animating;
+    private bool _pulsing;
 
     public ActivityIndicator()
     {
@@ -94,6 +100,9 @@ public sealed class ActivityIndicator : FrameworkElement
             case SessionActivity.Working:
                 drawingContext.DrawGeometry(null, onAccent ? OnAccentWorkingPen : WorkingPen, ArcGeometry);
                 break;
+            case SessionActivity.Shell:
+                drawingContext.DrawGeometry(null, onAccent ? OnAccentShellPen : ShellPen, PromptGeometry);
+                break;
             case SessionActivity.Idle when Attention:
                 drawingContext.DrawGeometry(null, AttentionPen, RingGeometry);
                 drawingContext.DrawEllipse(AttentionPen.Brush, null, new Point(Size / 2.0, Size / 2.0), 2, 2);
@@ -121,6 +130,7 @@ public sealed class ActivityIndicator : FrameworkElement
         {
             SessionActivity.Idle when Attention => "A session is waiting for you",
             SessionActivity.Working => "Working",
+            SessionActivity.Shell => "A command is still running",
             SessionActivity.Idle => "Idle - waiting for your next prompt",
             _ => null,
         };
@@ -128,6 +138,7 @@ public sealed class ActivityIndicator : FrameworkElement
         {
             SessionActivity.Idle when Attention => "Waiting for you",
             SessionActivity.Working => "Working",
+            SessionActivity.Shell => "Running a command",
             SessionActivity.Idle => "Idle",
             _ => string.Empty,
         });
@@ -137,6 +148,22 @@ public sealed class ActivityIndicator : FrameworkElement
     /// otherwise.</summary>
     private void UpdateAnimation()
     {
+        bool shouldPulse = State == SessionActivity.Shell && IsVisible && IsLoaded;
+        if (shouldPulse != _pulsing)
+        {
+            _pulsing = shouldPulse;
+            BeginAnimation(
+                OpacityProperty,
+                shouldPulse
+                    ? new DoubleAnimation(1, 0.35, new Duration(TimeSpan.FromSeconds(0.8)))
+                    {
+                        BeginTime = TimeSpan.FromMilliseconds(-(Environment.TickCount64 % 1600)),
+                        AutoReverse = true,
+                        RepeatBehavior = RepeatBehavior.Forever,
+                    }
+                    : null);
+        }
+
         bool shouldAnimate = State == SessionActivity.Working && IsVisible && IsLoaded;
         if (shouldAnimate == _animating)
         {
@@ -176,6 +203,14 @@ public sealed class ActivityIndicator : FrameworkElement
 
         pen.Freeze();
         return pen;
+    }
+
+    /// <summary>The <c>&gt;_</c> of a shell prompt.</summary>
+    private static Geometry MakePrompt()
+    {
+        var geometry = Geometry.Parse("M 1.5,2.5 L 5,6 L 1.5,9.5 M 6.5,10 L 11,10");
+        geometry.Freeze();
+        return geometry;
     }
 
     private static Geometry MakeRing()

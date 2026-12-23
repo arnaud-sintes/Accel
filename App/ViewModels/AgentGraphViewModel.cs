@@ -74,7 +74,7 @@ public sealed partial class AgentGraphViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _hasGraph;
 
-    /// <summary>The focused session has at least one live agent - hides the "no sub-agents" hint.</summary>
+    /// <summary>The focused session has a live agent or a background task - hides the empty hint.</summary>
     [ObservableProperty]
     private bool _hasAgents;
 
@@ -120,7 +120,7 @@ public sealed partial class AgentGraphViewModel : ObservableObject, IDisposable
         _everSeenSessionIds.Add(focusedId);
         ProjectNodes(session);
         HasGraph = true;
-        HasAgents = session.Agents.Length > 0;
+        HasAgents = Nodes.Count > 1;
         StatusText = session.State == MonitorNodeState.Live
             ? string.Empty
             : "Session ended — showing last known state.";
@@ -153,6 +153,11 @@ public sealed partial class AgentGraphViewModel : ObservableObject, IDisposable
                 isFocused: false,
                 consumedTokensIsContextOnly: false,
                 parentName: parent.DisplayName));
+        }
+
+        foreach (var task in session.BackgroundTasks ?? Array.Empty<BackgroundTaskDto>())
+        {
+            Nodes.Add(AgentGraphNodeViewModel.ForTask(task, parent.DisplayName, DateTime.UtcNow));
         }
     }
 

@@ -756,6 +756,28 @@ public class TabsViewModelTests
     }
 
     [Fact]
+    public void ToggleMarkdownPreviewCommand_OnAnotherTab_SelectsAndRendersIt()
+    {
+        var (tabs, _, _, _) = Build();
+        var readme = tabs.AddFileTab(@"C:\project\README.md");
+        var todo = tabs.AddFileTab(@"C:\project\TODO.md");
+        tabs.SelectTab(readme.TabId);
+
+        var rendered = new List<TabViewModel>();
+        tabs.ShowFileAsync = t =>
+        {
+            rendered.Add(t);
+            return Task.CompletedTask;
+        };
+
+        tabs.ToggleMarkdownPreviewCommand.Execute(todo);
+
+        Assert.Same(todo, tabs.SelectedTab);
+        Assert.True(todo.IsPreviewMode);
+        Assert.Same(todo, Assert.Single(rendered));
+    }
+
+    [Fact]
     public void ToggleMarkdownPreviewCommand_OnANullTab_IsANoOp()
     {
         var (tabs, _, _, _) = Build();
@@ -780,27 +802,6 @@ public class TabsViewModelTests
         await tabs.LastAttach!;
 
         Assert.Same(tab, Assert.Single(renderedTabs));
-    }
-
-    [Fact]
-    public void ToggleMarkdownPreviewCommand_OnATabThatIsNotSelected_DoesNotRerender()
-    {
-        var (tabs, _, _, _) = Build();
-        var selected = tabs.AddFileTab(@"C:\project\README.md");
-        var other = tabs.AddFileTab(@"C:\project\OTHER.md");
-        tabs.SelectedTab = selected;
-
-        var renderCount = 0;
-        tabs.ShowFileAsync = _ =>
-        {
-            renderCount++;
-            return Task.CompletedTask;
-        };
-
-        tabs.ToggleMarkdownPreviewCommand.Execute(other);
-
-        Assert.True(other.IsPreviewMode);
-        Assert.Equal(0, renderCount);
     }
 
     // --- T8: the close guard for a dirty, editable tab -----------------------------------------
