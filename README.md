@@ -26,7 +26,7 @@ Add the folders you work in with **Add root**. Accel lists every Claude Code ses
 | Violet square going round | Only a background command is still running |
 | Ring | The session is open and idle |
 | Pulsing amber `!`, thick outline | A permission prompt or question is waiting for your answer |
-| Amber dotted ring | The turn finished and you have not looked at it |
+| Amber ring with a dot | The turn finished and you have not looked at it |
 | Rose `×` | The turn stopped on an error and you have not looked at it |
 | Faded name | The session is closed |
 
@@ -48,9 +48,11 @@ Add the folders you work in with **Add root**. Accel lists every Claude Code ses
 
 When a session waits for you, a chip such as **2 need you** appears in the title bar. Its list shows each one, oldest first, with the command or question, or the first words of the answer. Click a row to open its tab, or press `Ctrl+Shift+A` to go to the next one.
 
-While Accel is in the background, a Windows notification tells you once about each one; clicking it brings Accel forward on that session.
+<img src="README.assets/needs-you.png" width="440" alt="List of sessions that need you: a permission request, a question, a finished turn and a failed one">
 
 The session you are looking at is left out. Viewing a finished or failed session clears it; a permission prompt or question stays until you answer it.
+
+While Accel is in the background, a Windows notification tells you once about each one; clicking it brings Accel forward on that session.
 
 ## Work in the terminal
 
@@ -150,7 +152,7 @@ Run `accel.exe doctor` to check the last two.
 At startup, Accel:
 - adds its hooks and status line to `%USERPROFILE%\.claude\settings.json`, so Claude Code can report what sessions are doing. An existing status line keeps working.
 - writes a skill to `%USERPROFILE%\.claude\skills\accel-preview\`, so sessions can open previews.
-- listens on `127.0.0.1:40010`, on this machine only.
+- listens on `127.0.0.1:40010`, on this machine only, and accepts session events only from its own hooks.
 
 Its own settings live in `%USERPROFILE%\.claude\accel-*.json`. `accel.exe --uninstall` removes the hooks and the skill, and restores your status line.
 

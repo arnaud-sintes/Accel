@@ -8,10 +8,10 @@ Status: **item 6 (0.7.20) and step A (0.7.21) are built; items 1 to 5 and step B
 
 | Step | What | Size | Needs |
 |---|---|---|---|
-| A | ~~[Fix bugs the features would stand on](#a-fix-first)~~ done in 0.7.21, not published yet | S | — |
-| B | ~~[Trustworthy events and session status](#b-shared-foundations) (B1–B3)~~ done in 0.7.22, not published yet | M | A |
+| A | ~~[Fix bugs the features would stand on](#a-fix-first)~~ done in 0.7.21 | S | — |
+| B | ~~[Trustworthy events and session status](#b-shared-foundations) (B1–B3)~~ done in 0.7.22 | M | A |
 | C | ~~[Shells count as activity](#6-running-shells-and-background-tasks)~~ done in 0.7.20, ahead of B3 | S | — |
-| D | [Needs-you inbox](#2-needs-you-inbox) (D1–D3 done in 0.7.23, D4 in 0.7.24) | M | B |
+| D | [Needs-you inbox](#2-needs-you-inbox) (D1–D4 done, published in 0.7.24) | M | B |
 | E | [Turn record, segmented switch](#b-shared-foundations) (B4, B6) | M | B |
 | F | [Turn review](#1-turn-review) | L | E |
 | G | [Proof of done](#5-proof-of-done) (shell boxes done in 0.7.20) | M | F for automatic runs |
@@ -41,7 +41,7 @@ Present in 0.7.17, fixed in 0.7.21 (`tests/accel.Tests/FixFirstTests.cs`, each t
 | A4 | A conflicted pull reads as a plain failure: git prints `CONFLICT` on stdout, Accel looks in stderr | Check both | [?] git tested, Accel side read only |
 | A5 | Background `git status` can collide with the session's git, and runs a repository's `fsmonitor` and hooks | `--no-optional-locks`, disable hooks and `fsmonitor` for unattended reads, use `-z` output | [T] one agent |
 
-**Done when:** the five tests pass (they do) and a release is out (not yet published).
+**Done when:** the five tests pass (they do) and a release is out (0.7.24).
 
 ---
 
