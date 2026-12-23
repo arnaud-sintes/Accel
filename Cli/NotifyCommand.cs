@@ -20,7 +20,8 @@ public static class NotifyCommand
 
     public static async Task<int> RunAsync(int port, string route, CancellationToken cancellationToken = default)
     {
-        return await RunAsync(port, route, Console.In, httpClient: null, cancellationToken).ConfigureAwait(false);
+        using var stdin = HookInput.Reader(Console.OpenStandardInput());
+        return await RunAsync(port, route, stdin, httpClient: null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Test seam: supply the stdin reader and/or an <see cref="HttpClient"/> directly.</summary>

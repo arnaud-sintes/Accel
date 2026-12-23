@@ -293,9 +293,10 @@ public static class GitActionsService
             return GitActionResult.Failed(GitActionOutcome.Rejected, stderr.Trim());
         }
 
-        if (stderr.Contains("CONFLICT", StringComparison.Ordinal))
+        // git announces a conflicted merge on stdout, a conflicted rebase on stderr.
+        if (stdout.Contains("CONFLICT", StringComparison.Ordinal) || stderr.Contains("CONFLICT", StringComparison.Ordinal))
         {
-            return GitActionResult.Failed(GitActionOutcome.Conflict, stderr.Trim());
+            return GitActionResult.Failed(GitActionOutcome.Conflict, $"{stdout.Trim()}\n{stderr.Trim()}".Trim());
         }
 
         if (stderr.Contains("nothing to commit", StringComparison.OrdinalIgnoreCase))

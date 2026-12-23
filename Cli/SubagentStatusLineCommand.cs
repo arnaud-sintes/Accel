@@ -34,7 +34,8 @@ public static class SubagentStatusLineCommand
     /// </summary>
     public static async Task<int> RunAsync(int port, CancellationToken cancellationToken = default)
     {
-        return await RunAsync(port, Console.In, httpClient: null, cancellationToken).ConfigureAwait(false);
+        using var stdin = HookInput.Reader(Console.OpenStandardInput());
+        return await RunAsync(port, stdin, httpClient: null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

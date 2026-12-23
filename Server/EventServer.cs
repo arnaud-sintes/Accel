@@ -194,6 +194,10 @@ public class EventServer
         {
             SafePrint(() => MetricsPipeline.HandleSubagentStop(body, state));
         }
+        else if (eventName == "SessionStart")
+        {
+            SafePrint(() => state.MarkSessionStarted(SessionIdOf(body)));
+        }
         else if (eventName == "SessionEnd")
         {
             // Phase 3d eviction: SessionEnd -> session marked ended in SessionState, same
@@ -214,6 +218,16 @@ public class EventServer
         }
 
         ctx.Response.StatusCode = StatusCodes.Status204NoContent;
+    }
+
+    private static string SessionIdOf(string rawBody)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(rawBody);
+        return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+            && doc.RootElement.TryGetProperty("session_id", out var id)
+            && id.ValueKind == System.Text.Json.JsonValueKind.String
+                ? id.GetString() ?? string.Empty
+                : string.Empty;
     }
 
     // Extracts session_id from a SessionEnd payload and marks it ended in SessionState.

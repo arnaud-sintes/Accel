@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Text;
 
 /// <summary>One changed path from `git status`, as reported for either the index (staged) or the
 /// working tree (unstaged) side of a line - a line with changes on both sides yields two entries,
@@ -68,31 +70,8 @@ public static class GitStatusBuilder
             return null;
         }
 
-        try
-        {
-            using var process = new Process
-            {
-                StartInfo = new ProcessStartInfo("git", "status --porcelain=v1 --untracked-files=all")
-                {
-                    WorkingDirectory = repoRootPath,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                },
-            };
-
-            process.Start();
-            string output = process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
-            process.WaitForExit(5000);
-
-            return process.ExitCode == 0 ? Parse(output) : null;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        string? output = RunReadOnly(repoRootPath, "status", "--porcelain=v1", "-z", "--untracked-files=all");
+        return output is null ? null : Parse(output);
     }
 
     /// <summary>Runs the handful of `git rev-parse`/`git rev-list` calls needed for panel B's git
@@ -107,20 +86,20 @@ public static class GitStatusBuilder
             return null;
         }
 
-        string? toplevel = RunGitCommand(repoRootPath, "rev-parse --show-toplevel");
+        string? toplevel = RunGitCommand(repoRootPath, "rev-parse", "--show-toplevel");
         if (toplevel is null)
         {
             return null;
         }
 
         string repoName = Path.GetFileName(toplevel.TrimEnd('/', '\\'));
-        string? branch = RunGitCommand(repoRootPath, "rev-parse --abbrev-ref HEAD");
-        string? remoteBranch = RunGitCommand(repoRootPath, "rev-parse --abbrev-ref --symbolic-full-name @{u}");
+        string? branch = RunGitCommand(repoRootPath, "rev-parse", "--abbrev-ref", "HEAD");
+        string? remoteBranch = RunGitCommand(repoRootPath, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}");
 
         int aheadCount = 0;
         if (!string.IsNullOrEmpty(remoteBranch))
         {
-            string? aheadText = RunGitCommand(repoRootPath, "rev-list --count @{u}..HEAD");
+            string? aheadText = RunGitCommand(repoRootPath, "rev-list", "--count", "@{u}..HEAD");
             int.TryParse(aheadText, out aheadCount);
         }
 
@@ -144,7 +123,7 @@ public static class GitStatusBuilder
     /// </summary>
     private static GitInProgressOperation ReadInProgressOperation(string repoRootPath)
     {
-        string? gitDir = RunGitCommand(repoRootPath, "rev-parse --absolute-git-dir");
+        string? gitDir = RunGitCommand(repoRootPath, "rev-parse", "--absolute-git-dir");
         if (string.IsNullOrEmpty(gitDir))
         {
             return GitInProgressOperation.None;
@@ -199,7 +178,7 @@ public static class GitStatusBuilder
             return null;
         }
 
-        string? toplevel = RunGitCommand(path, "rev-parse --show-toplevel");
+        string? toplevel = RunGitCommand(path, "rev-parse", "--show-toplevel");
         if (string.IsNullOrEmpty(toplevel))
         {
             return null;
@@ -246,55 +225,50 @@ public static class GitStatusBuilder
             return null;
         }
 
+        return RunReadOnly(repoRootPath, "show", gitObjectSpec);
+    }
+
+    private static string? RunGitCommand(string workingDirectory, params string[] arguments) =>
+        RunReadOnly(workingDirectory, arguments)?.Trim();
+
+    /// <summary>
+    /// Runs a git command that only reads, unattended: it takes no optional lock, so it never gets in the way of
+    /// a session's own git, and runs neither the repository's hooks nor its <c>fsmonitor</c> command. Output is
+    /// decoded as UTF-8 (or by its byte-order mark). Null on any failure.
+    /// </summary>
+    private static string? RunReadOnly(string workingDirectory, params string[] arguments)
+    {
         try
         {
             var startInfo = new ProcessStartInfo("git")
             {
-                WorkingDirectory = repoRootPath,
+                WorkingDirectory = workingDirectory,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8,
             };
-            startInfo.ArgumentList.Add("show");
-            startInfo.ArgumentList.Add(gitObjectSpec);
+            foreach (string argument in new[] { "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null" }.Concat(arguments))
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
 
             using var process = new Process { StartInfo = startInfo };
             process.Start();
-            string output = process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
+            var errors = process.StandardError.ReadToEndAsync();
+            using var output = new MemoryStream();
+            process.StandardOutput.BaseStream.CopyTo(output);
+            errors.Wait(5000);
             process.WaitForExit(5000);
-
-            return process.ExitCode == 0 ? output : null;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
-
-    private static string? RunGitCommand(string workingDirectory, string arguments)
-    {
-        try
-        {
-            using var process = new Process
+            if (process.ExitCode != 0)
             {
-                StartInfo = new ProcessStartInfo("git", arguments)
-                {
-                    WorkingDirectory = workingDirectory,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                },
-            };
+                return null;
+            }
 
-            process.Start();
-            string output = process.StandardOutput.ReadToEnd().Trim();
-            process.StandardError.ReadToEnd();
-            process.WaitForExit(5000);
-
-            return process.ExitCode == 0 ? output : null;
+            output.Position = 0;
+            using var reader = new StreamReader(output, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
         }
         catch (Exception)
         {
@@ -306,9 +280,10 @@ public static class GitStatusBuilder
     {
         var result = new List<GitChangeEntry>();
 
-        foreach (string rawLine in porcelainOutput.Split('\n'))
+        string[] fields = porcelainOutput.Split('\0');
+        for (int i = 0; i < fields.Length; i++)
         {
-            string line = rawLine.TrimEnd('\r');
+            string line = fields[i];
             if (line.Length < 4)
             {
                 continue;
@@ -316,12 +291,14 @@ public static class GitStatusBuilder
 
             char indexStatus = line[0];
             char worktreeStatus = line[1];
-            string pathPart = line.Substring(3);
 
-            // Rename/copy lines read "ORIG_PATH -> NEW_PATH" - the new path is the one worth
-            // showing, same as VS Code's own SCM list.
-            int arrow = pathPart.IndexOf(" -> ", StringComparison.Ordinal);
-            string path = arrow >= 0 ? pathPart.Substring(arrow + 4) : pathPart;
+            // With -z a name is as it is on disk, never quoted. A rename or copy names the new path - the one
+            // worth showing, as in VS Code's own list - and the old one follows as a field of its own.
+            string path = line.Substring(3);
+            if (indexStatus is 'R' or 'C' || worktreeStatus is 'R' or 'C')
+            {
+                i++;
+            }
 
             if (indexStatus == '?' && worktreeStatus == '?')
             {

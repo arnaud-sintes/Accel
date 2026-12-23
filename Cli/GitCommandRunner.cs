@@ -75,6 +75,8 @@ public static class GitCommandRunner
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            // A commit message goes in as UTF-8, not in the console's code page.
+            StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
         };
 
         foreach (string argument in arguments)

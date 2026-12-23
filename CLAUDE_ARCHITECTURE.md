@@ -232,7 +232,8 @@ self-invoked `accel.exe notify` calls) and (2) the top-level `statusLine`/`subag
   `HandleSubagentStop` (reads the sub-agent's transcript tail + sibling `.meta.json` via
   `TranscriptReader`/`MetaJsonReader`, resolves context window via `ModelWindowTable`, calls
   `SessionState.UpdateAgentRecord` then `MarkAgentEnded`), `HandleStatusLine` (parses the main-session
-  status-line payload into a `SessionSnapshot`, calls `UpdateSessionSnapshot`), `HandleSubagentStatusLine`
+  status-line payload into a `SessionSnapshot`, calls `UpdateSessionSnapshot`, which merges: the waiting and
+  ended marks come from hooks, so a status line never erases them - only `SessionStart` clears `Ended`), `HandleSubagentStatusLine`
   (upserts a Live `AgentRecord` per `tasks[]` entry — never resurrects an already-`Ended` agent — then
   calls `ReconcileLiveAgents` to flip any agent missing from this tick to `Stale`).
 - **`SessionState.cs`** — the in-memory, non-persisted, thread-safe store: two `ConcurrentDictionary`s
@@ -643,6 +644,9 @@ and guarantees they don't outlive the app even across crashes.
     re-probed, so a refresh is one enumeration per opened folder and no I/O at all for the rest —
     measured at ~8ms with 31 folders open, against the hundreds of extra directory handles per refresh
     the probing version cost.
+- **Reading git** (`Cli.GitStatusBuilder`) runs unattended, so it takes no optional lock and runs neither the
+  repository's hooks nor its `core.fsmonitor` command; status is read as `--porcelain=v1 -z` (names as on
+  disk) and all output as UTF-8. Actions the user asks for (`GitActionsService`) keep the repository's hooks.
 - **`GitPanelViewModel.cs`** (panel B, bottom) — a flat `git status` list (via `GitStatusBuilder.Build`)
   for the same focused root `FilesPanelViewModel` resolves, split into `Conflicts`/`StagedChanges`/`Changes`
   (unstaged + untracked), VS Code Source Control-style. Wired to `FilesPanelViewModel.FolderExpanded`/
@@ -736,8 +740,9 @@ and guarantees they don't outlive the app even across crashes.
 3. Depending on event: `Metrics.MetricsPipeline.HandleSubagentStop` / `.HandleStatusLine` /
    `.HandleSubagentStatusLine` parses the payload (using `TranscriptReader`/`MetaJsonReader` for
    sub-agent transcript tails) and mutates the shared `SessionState` (`UpdateSessionSnapshot`,
-   `UpdateAgentRecord`, `MarkAgentEnded`, `ReconcileLiveAgents`); `SessionEnd` calls `state.MarkSessionEnded`
-   directly from `EventServer`.
+   `UpdateAgentRecord`, `MarkAgentEnded`, `ReconcileLiveAgents`); `SessionStart`, `Stop` and `SessionEnd` mark
+   the session started, waiting and ended directly from `EventServer`. Hook commands read their payload as
+   UTF-8 (`Cli.HookInput`), never through `Console.In` and its code page.
 4. Every `SessionState` mutator raises `SessionState.Changed`. In the combined WPF process, this fires
    `App.Services.EventServerTelemetrySource`'s `Changed` event → `TelemetryFeed` (debounced via
    `Cli.DebounceCoalescer`) → `TelemetryFeed.Publish()` calls `RootsTreeBuilder.Build(...)` in-process →

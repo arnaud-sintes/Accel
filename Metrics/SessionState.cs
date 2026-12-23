@@ -120,7 +120,10 @@ public sealed class SessionState
 
     private void RaiseChanged() => Changed?.Invoke();
 
-    /// <summary>Overwrites (or inserts) the latest snapshot for a main session.</summary>
+    /// <summary>
+    /// Stores the latest status-line figures of a main session. What the status line does not know - that a turn
+    /// ended (<see cref="MarkSessionWaiting"/>) and that the session did (<see cref="MarkSessionEnded"/>) - is kept.
+    /// </summary>
     public void UpdateSessionSnapshot(SessionSnapshot snapshot)
     {
         if (snapshot is null || string.IsNullOrEmpty(snapshot.SessionId))
@@ -128,8 +131,25 @@ public sealed class SessionState
             return;
         }
 
-        _sessions[snapshot.SessionId] = snapshot;
+        _sessions.AddOrUpdate(
+            snapshot.SessionId,
+            snapshot,
+            (_, existing) => snapshot with
+            {
+                Ended = snapshot.Ended || existing.Ended,
+                WaitingSinceUtc = snapshot.WaitingSinceUtc ?? existing.WaitingSinceUtc,
+            });
         RaiseChanged();
+    }
+
+    /// <summary>A <c>SessionStart</c>: a session that had ended and is resumed is live again.</summary>
+    public void MarkSessionStarted(string sessionId)
+    {
+        if (!string.IsNullOrEmpty(sessionId) && _sessions.TryGetValue(sessionId, out var snapshot) && snapshot.Ended
+            && _sessions.TryUpdate(sessionId, snapshot with { Ended = false }, snapshot))
+        {
+            RaiseChanged();
+        }
     }
 
     /// <summary>

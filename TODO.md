@@ -2,13 +2,13 @@
 
 The single place for what is planned next and in which order. Update it as work lands: tick the boxes, record decisions, move finished items to **Done**.
 
-Status: **item 6 is built (0.7.20); items 1 to 5 and steps A and B are not started.** Items 1 to 5 were designed independently by three agents (Fable 5.2, Opus 5.6, Sonnet 5.6) against 0.7.17 and Claude Code 2.1.357, then merged here; item 6 was designed afterwards without that review. Tags: **[T]** tested in isolation by at least one agent (throwaway repositories, Claude Code against a fake API), **[D]** official documentation, **[?]** not verified. Accel itself was never run for these tests.
+Status: **item 6 (0.7.20) and step A (0.7.21) are built; items 1 to 5 and step B is not started.** Items 1 to 5 were designed independently by three agents (Fable 5.2, Opus 5.6, Sonnet 5.6) against 0.7.17 and Claude Code 2.1.357, then merged here; item 6 was designed afterwards without that review. Tags: **[T]** tested in isolation by at least one agent (throwaway repositories, Claude Code against a fake API), **[D]** official documentation, **[?]** not verified. Accel itself was never run for these tests.
 
 ## Execution order
 
 | Step | What | Size | Needs |
 |---|---|---|---|
-| A | [Fix bugs the features would stand on](#a-fix-first) | S | — |
+| A | ~~[Fix bugs the features would stand on](#a-fix-first)~~ done in 0.7.21, not published yet | S | — |
 | B | [Trustworthy events and session status](#b-shared-foundations) (B1–B3) | M | A |
 | C | ~~[Shells count as activity](#6-running-shells-and-background-tasks)~~ done in 0.7.20, ahead of B3 | S | — |
 | D | [Needs-you inbox](#2-needs-you-inbox) | M | B |
@@ -31,7 +31,7 @@ Status: **item 6 is built (0.7.20); items 1 to 5 and steps A and B are not start
 
 ## A. Fix first
 
-Present in 0.7.17. Start each with a test that fails today.
+Present in 0.7.17, fixed in 0.7.21 (`tests/accel.Tests/FixFirstTests.cs`, each test seen failing first).
 
 | # | Bug | Fix | Evidence |
 |---|---|---|---|
@@ -41,7 +41,7 @@ Present in 0.7.17. Start each with a test that fails today.
 | A4 | A conflicted pull reads as a plain failure: git prints `CONFLICT` on stdout, Accel looks in stderr | Check both | [?] git tested, Accel side read only |
 | A5 | Background `git status` can collide with the session's git, and runs a repository's `fsmonitor` and hooks | `--no-optional-locks`, disable hooks and `fsmonitor` for unattended reads, use `-z` output | [T] one agent |
 
-**Done when:** the five tests pass and a release is out.
+**Done when:** the five tests pass (they do) and a release is out (not yet published).
 
 ---
 
@@ -315,5 +315,8 @@ Still open:
 
 ## Done
 
+- **Step A, five bugs** (0.7.21): the status line keeps the waiting and ended marks, accented characters
+  survive hooks, diffs and commit messages, a conflicted pull reads as a conflict, and background git reads
+  take no lock and run nothing from the repository.
 - **Running shells and background tasks** (item 6), 0.7.20.
 - **Markdown preview stuck on the previous document** (0.7.19): a graphics process crash no longer restarts the control; a dead page gets a new one, in the terminal and preview tabs too.
