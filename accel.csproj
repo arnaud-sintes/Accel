@@ -23,10 +23,14 @@
       Assembly.GetName().Version, and by publish.ps1 (installer/artifact naming). No git tags exist
       yet for this repo, so this starts pre-1.0; bump it by hand per release.
     -->
-    <Version>0.7.25</Version>
+    <Version>0.7.27</Version>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Windows Forms (used for a folder picker and the notification icon) wants DPI set through its own
+         startup call; this is a WPF app, which reads it from the manifest. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>

@@ -681,13 +681,106 @@ public partial class MainWindow : Window
 
         StateChanged += (_, _) => ApplyResizeFrame();
         ApplyResizeFrame();
+        WatchWindowsKey();
+        DpiChanged += (_, _) => ScheduleMaximizedFill();
+        LocationChanged += (_, _) => ScheduleMaximizedFill();
+        SizeChanged += (_, _) => ScheduleMaximizedFill();
+    }
+
+    private bool _fillScheduled;
+
+    /// <summary>
+    /// A maximized window carried to another monitor (<c>Win+Shift</c>+arrow) can land short of its work area,
+    /// notably across different scalings. Checked once the move and WPF's rescaling are over.
+    /// </summary>
+    private void ScheduleMaximizedFill()
+    {
+        if (_fillScheduled || WindowState != WindowState.Maximized)
+        {
+            return;
+        }
+
+        _fillScheduled = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () =>
+        {
+            FillWorkAreaIfShort();
+            _fillScheduled = false; // afterwards, so the correction's own events do not schedule another
+        });
+    }
+
+    private void FillWorkAreaIfShort()
+    {
+        if (!NativeMethods.IsZoomed(_windowHandle) || !TryGetMonitorInfo(_windowHandle, out var monitorInfo)
+            || !NativeMethods.GetClientRect(_windowHandle, out var client))
+        {
+            return;
+        }
+
+        var target = GetMaximizeTarget(monitorInfo);
+        var origin = new NativeMethods.POINT();
+        NativeMethods.ClientToScreen(_windowHandle, ref origin);
+        if (origin.X == target.Left && origin.Y == target.Top
+            && client.Right == target.Right - target.Left && client.Bottom == target.Bottom - target.Top)
+        {
+            return;
+        }
+
+        // SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+        NativeMethods.SetWindowPos(
+            _windowHandle, IntPtr.Zero, target.Left, target.Top,
+            target.Right - target.Left, target.Bottom - target.Top, 0x0004 | 0x0010 | 0x0020);
+    }
+
+    /// <summary>
+    /// Windows only snaps a resizable window, so <c>Win</c>+arrow did nothing while maximized: the frame is given back
+    /// for as long as the Windows key is down. The key is polled because its presses reach neither WPF nor, with the
+    /// focus in a WebView2, this process; the poll only runs while Accel is in front.
+    /// </summary>
+    private void WatchWindowsKey()
+    {
+        const int VK_LWIN = 0x5B;
+        const int VK_RWIN = 0x5C;
+        bool held = false;
+        var timer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Input)
+        {
+            Interval = TimeSpan.FromMilliseconds(30),
+        };
+        timer.Tick += (_, _) =>
+        {
+            bool down = ((NativeMethods.GetAsyncKeyState(VK_LWIN) | NativeMethods.GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+            if (down)
+            {
+                SetResizeFrame(true);
+            }
+            else if (held)
+            {
+                ApplyResizeFrame();
+            }
+
+            held = down;
+        };
+
+        Activated += (_, _) => timer.Start();
+        Deactivated += (_, _) =>
+        {
+            // Such as the Start menu opening, the key still down.
+            timer.Stop();
+            held = false;
+            ApplyResizeFrame();
+        };
+        Closed += (_, _) => timer.Stop();
+        if (IsActive)
+        {
+            timer.Start();
+        }
     }
 
     /// <summary>
     /// Keeps <c>WS_THICKFRAME</c> off while maximized. Windows draws its classic grey sizing border over the
     /// window's own pixels for that style, briefly, around focus changes, by a path the <see cref="WindowProc"/>
     /// suppressions do not all cover; a maximized window cannot be resized by its edges, so without the style there
-    /// is nothing to draw. Put back as soon as the window is restored.
+    /// is nothing to draw. Put back as soon as the window is restored, and while the Windows key is down
+    /// (<see cref="WatchWindowsKey"/>).
     /// </summary>
     private void ApplyResizeFrame()
     {
@@ -840,8 +933,8 @@ public partial class MainWindow : Window
         mmi.ptMaxPosition.Y = Math.Abs(workArea.Top - monitorArea.Top);
         mmi.ptMaxSize.X = Math.Abs(workArea.Right - workArea.Left);
         mmi.ptMaxSize.Y = Math.Abs(workArea.Bottom - workArea.Top);
-        mmi.ptMaxTrackSize.X = mmi.ptMaxSize.X;
-        mmi.ptMaxTrackSize.Y = mmi.ptMaxSize.Y;
+        // ptMaxTrackSize is left alone: capping it to this monitor's work area also capped the window while
+        // Win+Shift+arrow was carrying it to a larger one.
         Marshal.StructureToPtr(mmi, lParam, true);
         return true;
     }
@@ -970,6 +1063,17 @@ public partial class MainWindow : Window
 
     private static class NativeMethods
     {
+        [DllImport("user32.dll")]
+        public static extern short GetAsyncKeyState(int vKey);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
+
         [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
         public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
