@@ -314,8 +314,9 @@ The right panel switches between **PROJECT** (files and Git, as today) and **PRE
 
 ### Execution plan
 
-- [ ] P1: the panel and the PROJECT / PREVIEW switch, filled on request only.
-- [ ] P2: previews from a session appear in it by themselves, with the mark.
+- [x] P1: the panel and the PROJECT / PREVIEW switch, filled on request only (0.7.30, not tried in real use yet).
+- [x] P2: what a session shows appears in it, with the marks. Built with P1, since a file sent to a
+      session you are not looking at needs a mark.
 - [ ] P3: the skill lets sessions Accel starts send previews without being asked, once the panel has been used for a few days.
 
 ## Decisions for you

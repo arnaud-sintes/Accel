@@ -129,10 +129,10 @@ public sealed class PreviewFilesTests : IDisposable
         var gate = new PreviewGate
         {
             Token = "secret",
-            Open = (path, session) =>
+            Open = request =>
             {
-                (openedPath, openedSession) = (path, session);
-                return Task.CompletedTask;
+                (openedPath, openedSession) = (request.Path, request.SessionId);
+                return Task.FromResult(request.TabId is not null && !request.FullTab);
             },
         };
         await using var app = EventServer.Build(0, preview: gate);
@@ -146,6 +146,11 @@ public sealed class PreviewFilesTests : IDisposable
 
         Assert.Equal(0, await OpenCommand.RunAsync(page, endpoint, "session-1", output));
         Assert.Equal((page, "session-1"), (openedPath, openedSession));
+        Assert.StartsWith("Opened in Accel:", output.ToString());
+
+        var shown = new StringWriter();
+        Assert.Equal(0, await OpenCommand.RunAsync(page, endpoint, "session-1", shown, tabId: "tab-1"));
+        Assert.StartsWith("Shown in Accel's preview panel:", shown.ToString());
 
         using var client = new HttpClient();
         async Task<HttpStatusCode> Post(string? token, string? origin)

@@ -106,6 +106,15 @@ public sealed partial class TabViewModel : ObservableObject
         return new TabViewModel(tabId, title, TabKind.Shell);
     }
 
+    private bool _hasUnseenPreview;
+
+    /// <summary>The session in this tab showed something in the preview panel that has not been looked at.</summary>
+    public bool HasUnseenPreview
+    {
+        get => _hasUnseenPreview;
+        set => SetProperty(ref _hasUnseenPreview, value);
+    }
+
     /// <summary>A preview of <paramref name="filePath"/>. Its <see cref="TabId"/> is prefixed so that the same
     /// file can also be open as text in a file tab.</summary>
     public static TabViewModel ForPreview(string filePath)

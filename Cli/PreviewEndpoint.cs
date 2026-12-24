@@ -14,6 +14,12 @@ public sealed record PreviewEndpoint(int Port, string Token)
 {
     public const string TokenHeader = "X-Accel-Token";
 
+    /// <summary>Set by Accel in each session it starts: the tab the session runs in.</summary>
+    public const string TabVariable = "ACCEL_TAB_ID";
+
+    /// <summary>What the preview route answers when the file went to a session's side panel.</summary>
+    public const string InPanel = "panel";
+
     private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public static string DefaultPath() =>

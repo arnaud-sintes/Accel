@@ -684,6 +684,48 @@
         <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
     </Style>
 
+    <!--
+        A segmented switch: radio buttons side by side in one frame, one of them on. The segment that is on has the
+        selection fill (one step above hover). Used to change what a panel shows.
+    -->
+    <Style x:Key="SegmentedFrameStyle" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="1" />
+        <Setter Property="Height" Value="{StaticResource PanelButtonHeight}" />
+    </Style>
+
+    <Style x:Key="SegmentStyle" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Fill" Background="Transparent" CornerRadius="4" Padding="10,0"
+                            BorderBrush="Transparent" BorderThickness="1">
+                        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{StaticResource SurfacePressedBrush}" />
+                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Fill" Property="BorderBrush" Value="{StaticResource TealBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ==================== TEXT INPUT ==================== -->
     <!--
         Retemplated (not just recoloured) so the input gets the 6px radius and a real focus ring:

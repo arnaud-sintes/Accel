@@ -343,6 +343,8 @@ public partial class MainWindow : Window
 
             // Keeps the "tabs to restore next launch" file current - see SaveOpenTabs.
             tabs.TabSetChanged += SaveOpenTabs;
+
+            WirePreviewPanel(tabs);
         }
 
         if (filesPanel is not null)
@@ -427,6 +429,7 @@ public partial class MainWindow : Window
             // empties the tab strip, and that must not be what gets remembered.
             SaveOpenTabs();
             _openTabsFrozen = true;
+            SavePanelLayout();
 
             // No session teardown here any more: PtyRegistry is the single owner of PtySession.Dispose
             // (P3-T2) and app-exit teardown is P3-T4's job (CloseAllAsync/Dispose around the app loop).
@@ -1730,10 +1733,13 @@ public partial class MainWindow : Window
             arguments = baseArguments;
         }
 
+        string tabId = fork ? Guid.NewGuid().ToString() : sessionId;
+
         PtySession session;
         try
         {
-            var spec = PtySession.CreateClaudeSpec(arguments, workingDirectory);
+            var spec = PtySession.CreateClaudeSpec(
+                arguments, workingDirectory, new Dictionary<string, string?> { [PreviewEndpoint.TabVariable] = tabId });
             session = PtySession.Start(spec);
         }
         catch (Exception ex)
@@ -1746,8 +1752,6 @@ public partial class MainWindow : Window
 
             return null;
         }
-
-        string tabId = fork ? Guid.NewGuid().ToString() : sessionId;
 
         try
         {
@@ -1971,6 +1975,8 @@ public partial class MainWindow : Window
             {
                 SessionsSide.SetCollapsed(saved.SessionsCollapsed);
                 FilesSide.SetCollapsed(saved.FilesCollapsed);
+                _previewWidth = saved.PreviewWidth;
+                _previewPanel.IsShown = !saved.FilesCollapsed;
             }
         }
     }
@@ -1986,7 +1992,9 @@ public partial class MainWindow : Window
     private void Collapse(Controls.SidePanel side, bool collapsed)
     {
         side.SetCollapsed(collapsed);
-        PanelLayout?.Save(new Services.PanelLayout(SessionsSide.IsCollapsed, FilesSide.IsCollapsed));
+        // After the panel is back: opening it may switch to what has not been seen, which sets its width.
+        _previewPanel.IsShown = !FilesSide.IsCollapsed;
+        SavePanelLayout();
     }
 
     private bool _openTabsFrozen;

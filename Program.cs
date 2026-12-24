@@ -133,7 +133,7 @@ switch (parsed.Verb)
         }
 
     case Verb.Open:
-        return await OpenCommand.RunAsync(parsed.FilePath);
+        return await OpenCommand.RunAsync(parsed.FilePath, parsed.FullTab);
 
     case Verb.Unknown:
         Console.Error.WriteLine($"Unknown argument: '{parsed.UnknownVerbText}'");
@@ -354,8 +354,8 @@ static async Task<int> RunCombinedAsync(int port, string? dumpRawDir, bool verbo
         mainWindow.OpenTabs = new Accel.App.Services.OpenTabsStore(Accel.App.Services.OpenTabsStore.DefaultPath());
         mainWindow.ModelCatalog = modelCatalog;
         var window = mainWindow;
-        server.Preview.Open = (path, sessionId) =>
-            window.Dispatcher.InvokeAsync(() => window.OpenPreview(path, sessionId)).Task;
+        server.Preview.Open = request =>
+            window.Dispatcher.InvokeAsync(() => window.ShowPreview(request)).Task;
         mainWindow.Loaded += (_, _) =>
         {
             rootsPanel.Start();

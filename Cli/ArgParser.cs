@@ -58,6 +58,9 @@ public sealed class ParsedCommand
 
     /// <summary>The file to preview. Only meaningful when <see cref="Verb"/> is <see cref="Verb.Open"/>.</summary>
     public string? FilePath { get; init; }
+
+    /// <summary>`--tab`: preview in a full tab rather than the session's side panel.</summary>
+    public bool FullTab { get; init; }
 }
 
 /// <summary>
@@ -73,6 +76,7 @@ public static class ArgParser
     private const string DumpRawFlag = "--dump-raw";
     private const string VerboseFlag = "--verbose";
     private const string RouteFlag = "--route";
+    private const string FullTabFlag = "--tab";
 
     /// <summary>Parses argv. Never throws — an unparseable `--port` value is ignored (default kept).</summary>
     public static ParsedCommand Parse(string[] args)
@@ -95,12 +99,17 @@ public static class ArgParser
         string? dumpRawDir = null;
         string? route = null;
         string? filePath = null;
+        var fullTab = false;
 
         for (; i < args.Length; i++)
         {
             if (verb == Verb.Open && filePath is null && !args[i].StartsWith("--", StringComparison.Ordinal))
             {
                 filePath = args[i];
+            }
+            else if (verb == Verb.Open && string.Equals(args[i], FullTabFlag, StringComparison.Ordinal))
+            {
+                fullTab = true;
             }
             else if (string.Equals(args[i], PortFlag, StringComparison.Ordinal) && i + 1 < args.Length)
             {
@@ -141,6 +150,7 @@ public static class ArgParser
             UnknownVerbText = unknownText,
             Route = route,
             FilePath = filePath,
+            FullTab = fullTab,
         };
     }
 

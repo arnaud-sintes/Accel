@@ -234,6 +234,9 @@ click or double-click shows the hover fill, and a hand cursor. That includes tre
 menu and list entries and expand arrows; only the window's title bar buttons keep the arrow, as in Windows. The focused session row and the selected tab
 are filled solid apricot.
 
+**Segmented switch** (`SegmentedFrameStyle` around `SegmentStyle` radio buttons): the one control for changing what
+a panel shows (PROJECT / PREVIEW). The segment that is on has the selection fill, never apricot.
+
 ## 5. MVVM / UI architecture conventions
 
 **ViewModels use CommunityToolkit.Mvvm** (`ObservableObject`, `[ObservableProperty]`,

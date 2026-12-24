@@ -421,6 +421,11 @@ and guarantees they don't outlive the app even across crashes.
   preconnect and WebRTC pass both), so `PreviewView`'s browser has its own profile and starts with a dead proxy
   (loopback included), no name resolution and no UDP outside the proxy. Each folder gets its own made-up host
   name (`PreviewView.HostFor`), hence its own origin and storage.
+- **Preview side panel** — `PreviewPanelViewModel` holds the right panel's PROJECT / PREVIEW mode (one for the
+  whole window) and, per session tab, the files shown (in memory only). `MainWindow.PreviewPanel.cs` renders it
+  with a second `PreviewView` and widens the panel in PREVIEW, keeping the centre at 660 DIPs at least.
+  `accel open` sends the session id and `ACCEL_TAB_ID`, which `PtySession.CreateClaudeSpec` sets in every session
+  it launches; the tab id wins, since `/clear` changes the session id. No session tab, or `--tab`: a preview tab.
 - **`RootsPanelViewModel.cs`** (panel A) — owns the folder/session tree (no sub-agent rows: panel E shows those), fed exclusively by
   `ITelemetryFeed` (never touches `SessionState.Changed`, a `FileSystemWatcher`, or HTTP directly).
   Rebuild-and-diff: captures expanded keys/selection before clearing, re-expands via

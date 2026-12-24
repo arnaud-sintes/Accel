@@ -133,8 +133,10 @@ Ask a session to **"open a tab with the mockup you just generated"**, and it app
 ![An HTML mockup shown in a preview tab](README.assets/preview.png)
 
 - Supports HTML, SVG, PNG, JPEG, GIF, WebP, BMP, ICO and PDF.
-- You can also right-click a file and choose **Open preview**. Images and PDFs open on double-click.
-- The tab reloads when the file changes.
+- A session started by Accel shows the file in the right panel, which has a **PROJECT / PREVIEW** switch. Ask for a tab to get a full-width one.
+- The panel switches to PREVIEW only for the session you are looking at. Other sessions get a dot on their tab.
+- You can also right-click a file and choose **Open preview** (a tab) or **Show in side panel**. Images and PDFs open on double-click.
+- A preview reloads when the file changes.
 - A previewed page can run scripts, but it only reads files from its own folder and below. It has no network access, pop-ups or downloads, and pages from different folders share no stored data.
 - A tab requested by a session comes to the front only if you are looking at that session.
 
@@ -165,7 +167,7 @@ Its own settings live in `%USERPROFILE%\.claude\accel-*.json`. `accel.exe --unin
 | `accel` | Start Accel |
 | `accel --port <n>` | Use another port |
 | `accel --verbose` | Print diagnostic output |
-| `accel open <file>` | Show a file in a preview tab of the running Accel |
+| `accel open <file> [--tab]` | Show a file in the side panel of the asking session, or in a preview tab |
 | `accel doctor` | Check the prerequisites |
 | `accel --uninstall` | Remove the hooks and the preview skill |
 

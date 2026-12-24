@@ -4,8 +4,8 @@ using System;
 using System.IO;
 using System.Text.Json;
 
-/// <summary>Which side panels are collapsed.</summary>
-public sealed record PanelLayout(bool SessionsCollapsed = false, bool FilesCollapsed = false);
+/// <summary>Which side panels are collapsed, and the right panel's width in PREVIEW (0: not chosen).</summary>
+public sealed record PanelLayout(bool SessionsCollapsed = false, bool FilesCollapsed = false, double PreviewWidth = 0);
 
 /// <summary>Remembers the side panels between runs, in <c>%USERPROFILE%\.claude\accel-layout.json</c>.</summary>
 public sealed class PanelLayoutStore

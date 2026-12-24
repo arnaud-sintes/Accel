@@ -10,14 +10,18 @@ using Accel.Cli;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
-/// <summary>What the window plugs in so that <c>POST /preview/open</c> can open tabs.</summary>
+/// <summary>A file to preview. <paramref name="SessionId"/> and <paramref name="TabId"/> say who asks, when
+/// known; <paramref name="FullTab"/> asks for a tab rather than the session's side panel.</summary>
+public sealed record PreviewRequest(string Path, string? SessionId = null, string? TabId = null, bool FullTab = false);
+
+/// <summary>What the window plugs in so that <c>POST /preview/open</c> can show files.</summary>
 public sealed class PreviewGate
 {
     /// <summary>The secret a caller must send. Null until Accel is listening: every request is then refused.</summary>
     public string? Token { get; set; }
 
-    /// <summary>Opens a validated file for a session (which may be unknown).</summary>
-    public Func<string, string?, Task>? Open { get; set; }
+    /// <summary>Shows a validated file; true when it went to a session's side panel rather than a tab.</summary>
+    public Func<PreviewRequest, Task<bool>>? Open { get; set; }
 }
 
 public static class PreviewRoutes
@@ -44,6 +48,8 @@ public static class PreviewRoutes
 
         string? path = null;
         string? sessionId = null;
+        string? tabId = null;
+        var fullTab = false;
         try
         {
             var buffer = new char[MaxBodyChars];
@@ -52,6 +58,8 @@ public static class PreviewRoutes
             using var body = JsonDocument.Parse(new string(buffer, 0, length));
             path = body.RootElement.TryGetProperty("path", out var p) ? p.GetString() : null;
             sessionId = body.RootElement.TryGetProperty("sessionId", out var s) ? s.GetString() : null;
+            tabId = body.RootElement.TryGetProperty("tabId", out var t) ? t.GetString() : null;
+            fullTab = body.RootElement.TryGetProperty("fullTab", out var f) && f.ValueKind == JsonValueKind.True;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
@@ -63,7 +71,12 @@ public static class PreviewRoutes
             return;
         }
 
-        await open(full, sessionId);
+        if (await open(new PreviewRequest(full, sessionId, tabId, fullTab)))
+        {
+            await ctx.Response.WriteAsync(PreviewEndpoint.InPanel);
+            return;
+        }
+
         ctx.Response.StatusCode = StatusCodes.Status204NoContent;
     }
 

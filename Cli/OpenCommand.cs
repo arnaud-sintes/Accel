@@ -8,7 +8,8 @@ using System.Text.Json;
 using System.Threading.Tasks;
 
 /// <summary>
-/// <c>accel open &lt;file&gt;</c>: asks the running Accel to show a file in a preview tab. Run by Claude Code
+/// <c>accel open &lt;file&gt; [--tab]</c>: asks the running Accel to show a file - in the side panel of the
+/// session asking, or in a preview tab. Run by Claude Code
 /// from a session (see <see cref="PreviewSkill"/>) or by hand. Unlike the hook verbs it reports what happened.
 /// </summary>
 public static class OpenCommand
@@ -16,14 +17,21 @@ public static class OpenCommand
     /// <summary>Set by Claude Code in the commands it runs: the session doing the asking.</summary>
     private const string SessionVariable = "CLAUDE_CODE_SESSION_ID";
 
-    public static Task<int> RunAsync(string? path) =>
-        RunAsync(path, PreviewEndpoint.DefaultPath(), Environment.GetEnvironmentVariable(SessionVariable), Console.Out);
+    public static Task<int> RunAsync(string? path, bool fullTab = false) =>
+        RunAsync(
+            path,
+            PreviewEndpoint.DefaultPath(),
+            Environment.GetEnvironmentVariable(SessionVariable),
+            Console.Out,
+            Environment.GetEnvironmentVariable(PreviewEndpoint.TabVariable),
+            fullTab);
 
-    public static async Task<int> RunAsync(string? path, string endpointPath, string? sessionId, TextWriter output)
+    public static async Task<int> RunAsync(
+        string? path, string endpointPath, string? sessionId, TextWriter output, string? tabId = null, bool fullTab = false)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            output.WriteLine("Usage: accel open <file>");
+            output.WriteLine("Usage: accel open <file> [--tab]");
             return 1;
         }
 
@@ -56,14 +64,17 @@ public static class OpenCommand
             using var request = new HttpRequestMessage(HttpMethod.Post, $"http://127.0.0.1:{endpoint.Port}/preview/open")
             {
                 Content = new StringContent(
-                    JsonSerializer.Serialize(new { path = full, sessionId }), Encoding.UTF8, "application/json"),
+                    JsonSerializer.Serialize(new { path = full, sessionId, tabId, fullTab }), Encoding.UTF8, "application/json"),
             };
             request.Headers.Add(PreviewEndpoint.TokenHeader, endpoint.Token);
             using var response = await client.SendAsync(request).ConfigureAwait(false);
 
             if (response.IsSuccessStatusCode)
             {
-                output.WriteLine($"Opened in Accel: {full}");
+                var place = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                output.WriteLine(place == PreviewEndpoint.InPanel
+                    ? $"Shown in Accel's preview panel: {full}"
+                    : $"Opened in Accel: {full}");
                 return 0;
             }
 

@@ -26,6 +26,13 @@
         <conv:InverseBooleanConverter x:Key="InverseBool" />
         <conv:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVis" />
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <ContextMenu x:Key="PreviewTabMenu">
+            <MenuItem Header="Show in side panel" Click="ShowTabInPanelMenuItem_Click">
+                <MenuItem.Icon>
+                    <TextBlock Text="&#xE8A0;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                </MenuItem.Icon>
+            </MenuItem>
+        </ContextMenu>
 
         <!--
             P1-T4 / locked-in decision 9: panel A's four IsRunning x IsFocused visual states.
@@ -85,6 +92,22 @@
                                 <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                     <EventSetter Event="Click" Handler="OpenPreviewMenuItem_Click" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PlacementTarget.DataContext.IsPreviewable, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </MenuItem.Style>
+                        </MenuItem>
+                        <MenuItem Header="Show in side panel">
+                            <MenuItem.Icon>
+                                <TextBlock Text="&#xE8A0;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                            </MenuItem.Icon>
+                            <MenuItem.Style>
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <EventSetter Event="Click" Handler="ShowInPanelMenuItem_Click" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding PlacementTarget.DataContext.IsPreviewable, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="True">
                                             <Setter Property="Visibility" Value="Visible" />
@@ -386,8 +409,10 @@
                 <StackPanel Margin="0,14,0,0" HorizontalAlignment="Center">
                     <Button Content="&#xE76B;" FontFamily="Segoe MDL2 Assets" Click="ShowFilesPanel_Click"
                                 Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" VerticalAlignment="Center"
-                                AutomationProperties.Name="Show the FILES panel" ToolTip="Show the FILES panel" />
-                    <TextBlock Text="FILES" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,14,0,0"
+                                AutomationProperties.Name="Show the right panel" ToolTip="Show the right panel" />
+                    <Ellipse x:Name="FilesRailDot" Width="7" Height="7" Margin="0,10,0,0" HorizontalAlignment="Center"
+                             Fill="{StaticResource SuccessBrush}" Visibility="Collapsed" ToolTip="Something new to preview" />
+                    <TextBlock x:Name="FilesRailText" Text="PROJECT" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,14,0,0"
                                HorizontalAlignment="Center">
                         <TextBlock.LayoutTransform>
                             <RotateTransform Angle="90" />
@@ -1213,6 +1238,11 @@
                                         <!-- Drag-reorder: see MainWindow.TabItem_PreviewMouseMove. -->
                                         <EventSetter Event="PreviewMouseLeftButtonDown" Handler="TabItem_PreviewMouseLeftButtonDown" />
                                         <EventSetter Event="PreviewMouseMove" Handler="TabItem_PreviewMouseMove" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPreviewTab}" Value="True">
+                                                <Setter Property="ContextMenu" Value="{StaticResource PreviewTabMenu}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
@@ -1266,6 +1296,20 @@
                                                 <controls:ActivityIndicator State="{Binding ShownActivity, Mode=OneWay}"
                                                                             Need="{Binding ShownNeed, Mode=OneWay}"
                                                                             HorizontalAlignment="Center" />
+                                                <!-- Something to preview, not looked at yet. Over the icon, so the tab keeps its width. -->
+                                                <Ellipse Width="6" Height="6" Margin="0,-4,-4,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                         Visibility="{Binding HasUnseenPreview, Converter={StaticResource BoolToVis}}">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="{StaticResource SuccessBrush}" />
+                                                            <Style.Triggers>
+                                                                <Trigger Property="controls:AccentSurface.IsOn" Value="True">
+                                                                    <Setter Property="Fill" Value="{StaticResource OnAccentBrush}" />
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
                                             </Grid>
                                             <!--
                                                 The hidden bold copy sizes the cell: selecting a tab (semi-bold)
@@ -1746,7 +1790,31 @@
                 two views.
             -->
             <Border x:Name="PanelB" Grid.Column="4" BorderBrush="{StaticResource StrokeSubtleBrush}" BorderThickness="1,0,0,0" Background="{StaticResource NavigationPanelBrush}">
+                <DockPanel LastChildFill="True">
+                <!-- What the panel shows: the project's files and Git, or what the focused session showed. -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,10,16,0">
+                    <Button Content="&#xE76C;" FontFamily="Segoe MDL2 Assets" Click="HideFilesPanel_Click"
+                            Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" Margin="0,0,8,0"
+                            AutomationProperties.Name="Hide the right panel" ToolTip="Hide the right panel" />
+                    <Border Style="{StaticResource SegmentedFrameStyle}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="ProjectSegment" Content="PROJECT" IsChecked="True" GroupName="RightPanel"
+                                         Style="{StaticResource SegmentStyle}" Click="ProjectSegment_Click"
+                                         ToolTip="Files and Git of the project" />
+                            <RadioButton x:Name="PreviewSegment" GroupName="RightPanel"
+                                         Style="{StaticResource SegmentStyle}" Click="PreviewSegment_Click"
+                                         AutomationProperties.Name="PREVIEW" ToolTip="What the focused session showed">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="PREVIEW" />
+                                    <Ellipse x:Name="PreviewSegmentDot" Width="6" Height="6" Margin="6,0,0,0" VerticalAlignment="Center"
+                                             Fill="{StaticResource SuccessBrush}" Visibility="Collapsed" />
+                                </StackPanel>
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
                 <Grid>
+                <Grid x:Name="ProjectPane">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="2*" MinHeight="80" />
                         <RowDefinition Height="Auto" />
@@ -1766,9 +1834,6 @@
                     -->
                     <DockPanel x:Name="FilesSectionRoot" Grid.Row="0" LastChildFill="True">
                         <DockPanel DockPanel.Dock="Top" Margin="16,14,16,8" LastChildFill="False">
-                            <Button Content="&#xE76C;" FontFamily="Segoe MDL2 Assets" Click="HideFilesPanel_Click"
-                                Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" VerticalAlignment="Center"
-                                AutomationProperties.Name="Hide the FILES panel" ToolTip="Hide the FILES panel" Margin="0,0,8,0" />
                             <Border Style="{StaticResource SectionHeaderBackdropStyle}" VerticalAlignment="Center">
                                 <TextBlock Text="FILES" Style="{StaticResource SectionHeaderTextStyle}" />
                             </Border>
@@ -1910,6 +1975,22 @@
                                                         <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                                                             <Setter Property="Visibility" Value="Collapsed" />
                                                             <EventSetter Event="Click" Handler="OpenPreviewMenuItem_Click" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding PlacementTarget.DataContext.IsPreviewable, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </MenuItem.Style>
+                                                </MenuItem>
+                                                <MenuItem Header="Show in side panel">
+                                                    <MenuItem.Icon>
+                                                        <TextBlock Text="&#xE8A0;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                                                    </MenuItem.Icon>
+                                                    <MenuItem.Style>
+                                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <EventSetter Event="Click" Handler="ShowInPanelMenuItem_Click" />
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding PlacementTarget.DataContext.IsPreviewable, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="True">
                                                                     <Setter Property="Visibility" Value="Visible" />
@@ -2147,6 +2228,35 @@
                         </ScrollViewer>
                     </DockPanel>
                 </Grid>
+
+                <DockPanel x:Name="PreviewPane" Visibility="Collapsed" LastChildFill="True">
+                    <DockPanel DockPanel.Dock="Top" Margin="16,10,16,8" LastChildFill="True">
+                        <Button x:Name="PreviewOpenTabButton" DockPanel.Dock="Right" Content="Open in tab" Margin="8,0,0,0"
+                                Style="{StaticResource PanelSecondaryButtonStyle}" Click="PreviewOpenTab_Click" />
+                        <Button x:Name="PreviewBackButton" DockPanel.Dock="Left" Content="&#xE76B;" FontFamily="Segoe MDL2 Assets"
+                                Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" Click="PreviewBack_Click"
+                                AutomationProperties.Name="Previous preview" ToolTip="Previous preview" />
+                        <Button x:Name="PreviewForwardButton" DockPanel.Dock="Left" Content="&#xE76C;" FontFamily="Segoe MDL2 Assets"
+                                Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" Margin="4,0,0,0" Click="PreviewForward_Click"
+                                AutomationProperties.Name="Next preview" ToolTip="Next preview" />
+                        <TextBlock x:Name="PreviewPositionText" DockPanel.Dock="Left" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   FontSize="{StaticResource FontSizeCaption}" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock x:Name="PreviewNameText" Margin="10,0,0,0" VerticalAlignment="Center"
+                                   FontSize="{StaticResource FontSizeCaption}" Foreground="{StaticResource TextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <Grid>
+                        <TextBlock x:Name="PreviewEmptyText" Margin="24" TextWrapping="Wrap" TextAlignment="Center"
+                                   VerticalAlignment="Center" Style="{StaticResource SecondaryTextStyle}"
+                                   Text="Nothing to preview for this session yet. Ask it to show you a mockup, an image or a PDF." />
+                        <!-- A WebView2: collapsed, not covered, when there is nothing to show (see ShowTerminalPane). -->
+                        <Border x:Name="SidePreviewHost" Background="{StaticResource TerminalBackgroundBrush}" Visibility="Collapsed">
+                            <controls:PreviewView x:Name="SidePreview" />
+                        </Border>
+                    </Grid>
+                </DockPanel>
+                </Grid>
+                </DockPanel>
             </Border>
         </Grid>
     </DockPanel>

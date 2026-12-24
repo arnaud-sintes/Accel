@@ -22,7 +22,7 @@ public static class PreviewSkill
         return $"""
             ---
             name: accel-preview
-            description: Show a file to the user in a preview tab inside Accel. Use when the user asks to open, show or preview a tab with a mockup, page, image, screenshot, diagram or PDF (HTML, SVG, PNG, JPEG, GIF, WebP, BMP, ICO, PDF).
+            description: Show a file to the user inside Accel, in the preview side panel or a tab. Use when the user asks to open, show or preview a mockup, page, image, screenshot, diagram or PDF (HTML, SVG, PNG, JPEG, GIF, WebP, BMP, ICO, PDF).
             ---
             {Marker}
 
@@ -31,9 +31,11 @@ public static class PreviewSkill
                 "{exe}" open "<full path of the file>"
 
             From PowerShell, use `& "{exe}" open "<full path of the file>" | Write-Output` (without the pipe it neither waits
-            nor shows the answer). The command prints whether the tab was opened.
+            nor shows the answer). The command prints where the file was shown.
 
-            - The tab reloads by itself when the file changes, so do not run the command again after editing it.
+            - The file appears in the preview panel beside your session, which suits images, diagrams and narrow pages.
+              Add `--tab` after the path for a full-width tab (a full-page mockup, or when the user asks for a tab).
+            - The preview reloads by itself when the file changes, so do not run the command again after editing it.
             - The page can only load files from its own folder and the folders below it. It has no network access,
               so inline what it needs: fonts, scripts and images from a CDN will not load.
             - If the command says Accel is not running, give the user the file path instead.

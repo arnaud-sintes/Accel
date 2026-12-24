@@ -1,5 +1,6 @@
 namespace Accel.Orchestration;
 
+using Accel.Cli;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -475,7 +476,7 @@ public sealed class PtySession : IDisposable
             ExecutablePath = resolved.Path!,
             Arguments = arguments,
             WorkingDirectory = workingDirectory,
-            EnvironmentOverrides = MergeWithChildSessionMarkersStripped(environmentOverrides),
+            EnvironmentOverrides = MergeWithChildSessionMarkersStripped(WithTabId(arguments, environmentOverrides)),
         };
 
         // Belt and braces: the resolution said NativeExe, but validate the path itself too.
@@ -525,9 +526,33 @@ public sealed class PtySession : IDisposable
         return spec;
     }
 
+    /// <summary>Tells the session which tab it runs in, which its session id stops saying after a
+    /// <c>/clear</c>. Taken from <c>--session-id</c> or <c>--resume</c> unless the caller gives it (a fork
+    /// runs in a tab of its own).</summary>
+    private static IReadOnlyDictionary<string, string?> WithTabId(
+        IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string?>? overrides)
+    {
+        var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i + 1 < arguments.Count; i++)
+        {
+            if (arguments[i] is "--session-id" or "--resume")
+            {
+                result[PreviewEndpoint.TabVariable] = arguments[i + 1];
+                break;
+            }
+        }
+
+        foreach (var (name, value) in overrides ?? new Dictionary<string, string?>())
+        {
+            result[name] = value;
+        }
+
+        return result;
+    }
+
     /// <summary>The variables that make a new `claude` think it is a sub-session of another one.</summary>
     internal static readonly IReadOnlyList<string> ChildSessionMarkers =
-        new[] { "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE" };
+        new[] { "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE", PreviewEndpoint.TabVariable };
 
     /// <summary>
     /// Reported bug: a session created through Accel's "Create session" dialog never appeared in
