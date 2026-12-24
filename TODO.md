@@ -2,6 +2,8 @@
 
 The single place for what is planned next and in which order. Update it as work lands: tick the boxes, record decisions, move finished items to **Done**.
 
+Priority: **the preview side panel (item 7) is the number one feature**, ahead of turn review; the AGENT GRAPH bug under **Small known issues** comes right after it.
+
 Status: **item 6 (0.7.20) and step A (0.7.21) are built; items 1 to 5 and step B (B1–B3) is built in 0.7.22.** Items 1 to 5 were designed independently by three agents (Fable 5.2, Opus 5.6, Sonnet 5.6) against 0.7.17 and Claude Code 2.1.357, then merged here; item 6 was designed afterwards without that review. Tags: **[T]** tested in isolation by at least one agent (throwaway repositories, Claude Code against a fake API), **[D]** official documentation, **[?]** not verified. Accel itself was never run for these tests.
 
 ## Execution order
@@ -12,7 +14,9 @@ Status: **item 6 (0.7.20) and step A (0.7.21) are built; items 1 to 5 and step B
 | B | ~~[Trustworthy events and session status](#b-shared-foundations) (B1–B3)~~ done in 0.7.22 | M | A |
 | C | ~~[Shells count as activity](#6-running-shells-and-background-tasks)~~ done in 0.7.20, ahead of B3 | S | — |
 | D | [Needs-you inbox](#2-needs-you-inbox) (D1–D4 done, published in 0.7.24) | M | B |
-| E | [Turn record, segmented switch](#b-shared-foundations) (B4, B6) | M | B |
+| 1 | [Preview side panel](#7-preview-side-panel), with the segmented switch (B6) | M | — |
+| 2 | AGENT GRAPH concurrency and flicker ([Small known issues](#small-known-issues)) | ? | — |
+| E | [Turn record](#b-shared-foundations) (B4) | M | B |
 | F | [Turn review](#1-turn-review) | L | E |
 | G | [Proof of done](#5-proof-of-done) (shell boxes done in 0.7.20) | M | F for automatic runs |
 | H | [Parallel lanes](#4-parallel-lanes) | L | F |
@@ -294,6 +298,26 @@ Still open:
 
 ---
 
+## 7. Preview side panel
+
+The right panel switches between **PROJECT** (files and Git, as today) and **PREVIEW** (what the focused session last showed: mockup, image, PDF). Number one priority. Design audited independently by two agents (Opus, Fable).
+
+### Agreed design
+
+- One mode for the whole panel, not one per session, so the terminal does not resize on every session switch.
+- The terminal keeps at least 80 columns.
+- The panel switches by itself only if the sending session's tab is selected and focus is not in the right panel; otherwise the tab gets a mark, not in the "needs you" amber. A collapsed panel stays collapsed and its rail is marked.
+- Items are files, not versions (one entry per path). The list is kept in memory only.
+- A session without a tab in Accel keeps opening a preview tab. `accel open --tab` asks for a full tab (full-page mockups), and a preview tab offers **Show in side panel**.
+- Sessions Accel starts get an `ACCEL_TAB_ID` variable, so a preview still reaches the right tab after `/clear`.
+- No click in a preview answers the session.
+
+### Execution plan
+
+- [ ] P1: the panel and the PROJECT / PREVIEW switch, filled on request only.
+- [ ] P2: previews from a session appear in it by themselves, with the mark.
+- [ ] P3: the skill lets sessions Accel starts send previews without being asked, once the panel has been used for a few days.
+
 ## Decisions for you
 
 | Question | Suggestion |
@@ -313,6 +337,8 @@ Still open:
 
 ## Small known issues
 
+- [ ] To dig later: in the AGENT GRAPH, sub-agents running at the same time do not all appear, side by side, as children of the main session (it did before, the user believes). Concurrent shells are suspected to behave the same. Also seen: with two separate sessions, in different projects, both running sub-agents, both graphs flicker, sub-agents appearing and disappearing. Possible root cause to check first: the two sessions' sub-agent reports interfering. Not yet looked into.
+
 - [ ] The diff tab icon can render as an empty box (glyph missing from the icon font).
 - [ ] A build sometimes fails with "could not copy file" from a nested `tests\…\bin` folder and succeeds on retry.
 - [ ] The grey border fix (0.7.8) is still unconfirmed.
@@ -321,6 +347,8 @@ Still open:
 
 ## Done
 
+- **Preview network isolation** (0.7.29): a previewed page could reach the network (speculative prefetch,
+  preconnect, WebRTC) and share storage with pages of other folders. Both are closed.
 - **Step B, events and status** (0.7.22): no 2 s stall with Accel closed, event routes only take Accel's own
   hook commands, and a session status monitor that knows `waiting`.
 - **Step A, five bugs** (0.7.21): the status line keeps the waiting and ended marks, accented characters

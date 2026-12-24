@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
+using Accel.App.Controls;
 using Accel.App.ViewModels;
 using Accel.Cli;
 using Accel.Server;
@@ -68,6 +69,17 @@ public sealed class PreviewFilesTests : IDisposable
     [Fact]
     public void Alternate_data_streams_are_refused() =>
         Assert.False(PreviewFiles.TryValidate(Touch("page.html") + ":hidden.html", out _, out _));
+
+    [Fact]
+    public void Each_folder_is_served_under_its_own_host_name()
+    {
+        var host = PreviewView.HostFor(_folder);
+
+        Assert.Equal(host, PreviewView.HostFor(_folder.ToUpperInvariant() + Path.DirectorySeparatorChar));
+        Assert.NotEqual(host, PreviewView.HostFor(Path.Combine(_folder, "sub")));
+        Assert.Equal(host, new Uri($"https://{host}/page.html").Host);
+        Assert.EndsWith(".accel-preview.invalid", host);
+    }
 
     [Theory]
     [InlineData("https://accel-preview.invalid/page.html", true)]

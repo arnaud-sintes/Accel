@@ -3,6 +3,8 @@ namespace Accel.App.Controls;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -12,14 +14,26 @@ using Microsoft.Web.WebView2.Core;
 
 /// <summary>
 /// The single viewer behind every preview tab. The file's folder is served to the browser under a made-up host
-/// name, one request at a time, so that a previewed page - whose scripts do run - can only read that folder:
-/// every other address is refused (no network, and no way to Accel's own server), a content security policy
-/// closes the sockets that request filtering does not see, and pop-ups, downloads, permissions and messages to
-/// Accel are all off. The page reloads when a file it used changes.
+/// name, one request at a time, so that a previewed page - whose scripts do run - can only read that folder.
+/// Each folder has its own name, so pages of two folders share no storage. Every other address is refused, and
+/// pop-ups, downloads, permissions and messages to Accel are all off. The page reloads when a file it used
+/// changes.
+///
+/// <para>Refusing requests is not enough to keep a page off the network: the browser's own speculative
+/// loading, connection warm-up and WebRTC never pass the request filter. <see cref="NoNetworkArguments"/>
+/// cuts those off for the whole browser.</para>
 /// </summary>
 public partial class PreviewView : UserControl, IDisposable
 {
-    private const string Host = "accel-preview.invalid";
+    private const string HostSuffix = ".accel-preview.invalid";
+
+    /// <summary>A proxy nothing listens on (port 9), this machine included, no name resolution, and no UDP
+    /// outside the proxy. The WebRTC setting is given under both names it has had.</summary>
+    private const string NoNetworkArguments =
+        "--proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback> --host-resolver-rules=\"MAP * ~NOTFOUND\" "
+        + "--webrtc-ip-handling-policy=disable_non_proxied_udp --force-webrtc-ip-handling-policy=disable_non_proxied_udp";
+
+    private string _host = HostSuffix.TrimStart('.');
 
     private readonly HashSet<string> _used = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _reload;
@@ -42,6 +56,11 @@ public partial class PreviewView : UserControl, IDisposable
     /// <summary>The file being shown, or null.</summary>
     public string? CurrentPath { get; private set; }
 
+    /// <summary>The browser profile of previews, apart from the terminal's and the markdown preview's.
+    /// Replaced by tests, which must not share one with a running Accel.</summary>
+    public string UserDataFolder { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "accel-webview2-artifacts");
+
     /// <summary>As for the markdown preview, the control must be visible before the first call: the browser
     /// cannot start inside a collapsed panel.</summary>
     public async Task ShowAsync(string path)
@@ -55,10 +74,11 @@ public partial class PreviewView : UserControl, IDisposable
 
         CurrentPath = path;
         _folder = Path.GetDirectoryName(path)!;
+        _host = HostFor(_folder);
         _used.Clear();
         _used.Add(path);
         Watch(_folder);
-        Browser.CoreWebView2.Navigate($"https://{Host}/{Uri.EscapeDataString(Path.GetFileName(path))}");
+        Browser.CoreWebView2.Navigate($"https://{_host}/{Uri.EscapeDataString(Path.GetFileName(path))}");
     }
 
     /// <summary>Drops the page (and stops its scripts) once its tab is closed.</summary>
@@ -82,12 +102,12 @@ public partial class PreviewView : UserControl, IDisposable
 
         _browserUsed = true;
 
-        var userDataFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "accel-webview2-artifacts");
-        Directory.CreateDirectory(userDataFolder);
+        Directory.CreateDirectory(UserDataFolder);
         Browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0xFF, 0x00, 0x00, 0x00);
 
-        var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: userDataFolder);
+        var environment = await CoreWebView2Environment.CreateAsync(
+            userDataFolder: UserDataFolder,
+            options: new CoreWebView2EnvironmentOptions(NoNetworkArguments));
         await Browser.EnsureCoreWebView2Async(environment);
         var core = Browser.CoreWebView2;
 
@@ -113,8 +133,16 @@ public partial class PreviewView : UserControl, IDisposable
         };
     }
 
-    private static bool IsAllowed(string uri) =>
-        uri.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)
+    /// <summary>The made-up host name of a folder: the same for the same folder, however its path is
+    /// written.</summary>
+    internal static string HostFor(string folder)
+    {
+        var key = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)).ToUpperInvariant();
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)), 0, 8).ToLowerInvariant() + HostSuffix;
+    }
+
+    private bool IsAllowed(string uri) =>
+        uri.StartsWith($"https://{_host}/", StringComparison.OrdinalIgnoreCase)
         || uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)
         || uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
         || uri.StartsWith("blob:", StringComparison.OrdinalIgnoreCase);
@@ -131,7 +159,7 @@ public partial class PreviewView : UserControl, IDisposable
             return null; // the browser's own viewers (PDF), data: and blob:
         }
 
-        if (!string.Equals(uri.Host, Host, StringComparison.OrdinalIgnoreCase) || _folder is not { } folder)
+        if (!string.Equals(uri.Host, _host, StringComparison.OrdinalIgnoreCase) || _folder is not { } folder)
         {
             return environment.CreateWebResourceResponse(null, 403, "Blocked", string.Empty);
         }

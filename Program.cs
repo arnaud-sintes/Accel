@@ -350,6 +350,7 @@ static async Task<int> RunCombinedAsync(int port, string? dumpRawDir, bool verbo
 
         // Only the real app remembers/restores tabs: the smoke-test harnesses that also build a
         // MainWindow leave this null, so they neither prompt nor overwrite the user's saved tabs.
+        mainWindow.PanelLayout = new Accel.App.Services.PanelLayoutStore();
         mainWindow.OpenTabs = new Accel.App.Services.OpenTabsStore(Accel.App.Services.OpenTabsStore.DefaultPath());
         mainWindow.ModelCatalog = modelCatalog;
         var window = mainWindow;

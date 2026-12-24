@@ -358,12 +358,44 @@
         <!-- Horizontal split: Panel A | splitter | center area | splitter | Panel B. -->
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="360" MinWidth="200" />
-                <ColumnDefinition Width="4" />
+                <ColumnDefinition x:Name="SessionsColumn" Width="360" MinWidth="200" />
+                <ColumnDefinition x:Name="SessionsSplitterColumn" Width="4" />
                 <ColumnDefinition Width="3*" MinWidth="240" />
-                <ColumnDefinition Width="4" />
-                <ColumnDefinition Width="360" MinWidth="200" />
+                <ColumnDefinition x:Name="FilesSplitterColumn" Width="4" />
+                <ColumnDefinition x:Name="FilesColumn" Width="360" MinWidth="200" />
             </Grid.ColumnDefinitions>
+
+            <!-- What is left of a collapsed side panel (Controls.SidePanel). -->
+            <Border x:Name="SessionsRail" Grid.Column="0" Visibility="Collapsed" BorderBrush="{StaticResource StrokeSubtleBrush}"
+                    BorderThickness="0,0,1,0" Background="{StaticResource NavigationPanelBrush}">
+                <StackPanel Margin="0,14,0,0" HorizontalAlignment="Center">
+                    <Button Content="&#xE76C;" FontFamily="Segoe MDL2 Assets" Click="ShowSessionsPanel_Click"
+                                Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" VerticalAlignment="Center"
+                                AutomationProperties.Name="Show the SESSIONS panel" ToolTip="Show the SESSIONS panel" />
+                    <TextBlock Text="SESSIONS" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,14,0,0"
+                               HorizontalAlignment="Center">
+                        <TextBlock.LayoutTransform>
+                            <RotateTransform Angle="90" />
+                        </TextBlock.LayoutTransform>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="FilesRail" Grid.Column="4" Visibility="Collapsed" BorderBrush="{StaticResource StrokeSubtleBrush}"
+                    BorderThickness="1,0,0,0" Background="{StaticResource NavigationPanelBrush}">
+                <StackPanel Margin="0,14,0,0" HorizontalAlignment="Center">
+                    <Button Content="&#xE76B;" FontFamily="Segoe MDL2 Assets" Click="ShowFilesPanel_Click"
+                                Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" VerticalAlignment="Center"
+                                AutomationProperties.Name="Show the FILES panel" ToolTip="Show the FILES panel" />
+                    <TextBlock Text="FILES" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,14,0,0"
+                               HorizontalAlignment="Center">
+                        <TextBlock.LayoutTransform>
+                            <RotateTransform Angle="90" />
+                        </TextBlock.LayoutTransform>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
 
             <!--
                 Panel A - session tree (left). P1-T2 wires this to RootsPanelViewModel (set as
@@ -407,6 +439,9 @@
                         <Border Style="{StaticResource SectionHeaderBackdropStyle}" VerticalAlignment="Center">
                             <TextBlock Text="SESSIONS" Style="{StaticResource SectionHeaderTextStyle}" />
                         </Border>
+                        <Button Content="&#xE76B;" FontFamily="Segoe MDL2 Assets" Click="HideSessionsPanel_Click"
+                                Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" VerticalAlignment="Center"
+                                AutomationProperties.Name="Hide the SESSIONS panel" ToolTip="Hide the SESSIONS panel" DockPanel.Dock="Right" Margin="8,0,0,0" />
                         <Button DockPanel.Dock="Right" Content="+  Add root" Command="{Binding AddRootCommand}"
                                 Style="{StaticResource PanelSecondaryButtonStyle}" VerticalAlignment="Center" />
                         <!-- Docked after "Add root", so it sits just before it. -->
@@ -1096,7 +1131,7 @@
                 </Grid>
             </Border>
 
-            <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+            <GridSplitter x:Name="SessionsSplitter" Grid.Column="1" Width="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                           Background="{StaticResource SplitterBrush}" ResizeBehavior="PreviousAndNext" />
 
             <!-- Center area: top (Panel C tab-strip + Panel D content) split over bottom (Panel E, agent graph). -->
@@ -1698,7 +1733,7 @@
                 </Border>
             </Grid>
 
-            <GridSplitter Grid.Column="3" Width="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+            <GridSplitter x:Name="FilesSplitter" Grid.Column="3" Width="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                           Background="{StaticResource SplitterBrush}" ResizeBehavior="PreviousAndNext" />
 
             <!--
@@ -1730,9 +1765,14 @@
                         below took over naming the focused root for panel B as a whole.
                     -->
                     <DockPanel x:Name="FilesSectionRoot" Grid.Row="0" LastChildFill="True">
-                        <Border DockPanel.Dock="Top" Margin="16,16,16,10" Style="{StaticResource SectionHeaderBackdropStyle}">
-                            <TextBlock Text="FILES" Style="{StaticResource SectionHeaderTextStyle}" />
-                        </Border>
+                        <DockPanel DockPanel.Dock="Top" Margin="16,14,16,8" LastChildFill="False">
+                            <Button Content="&#xE76C;" FontFamily="Segoe MDL2 Assets" Click="HideFilesPanel_Click"
+                                Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" VerticalAlignment="Center"
+                                AutomationProperties.Name="Hide the FILES panel" ToolTip="Hide the FILES panel" Margin="0,0,8,0" />
+                            <Border Style="{StaticResource SectionHeaderBackdropStyle}" VerticalAlignment="Center">
+                                <TextBlock Text="FILES" Style="{StaticResource SectionHeaderTextStyle}" />
+                            </Border>
+                        </DockPanel>
 
                         <!--
                             Search box: filters Nodes down to rows matching SearchText (plus any

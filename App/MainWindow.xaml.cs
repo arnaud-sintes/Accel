@@ -566,6 +566,7 @@ public partial class MainWindow : Window
         }
         else
         {
+            Collapse(SessionsSide, false); // it is shown in the tree, so the tree has to be there
             RootsPanel?.RevealSession(sessionId);
             RootsPanel?.Acknowledge(sessionId);
         }
@@ -1948,6 +1949,45 @@ public partial class MainWindow : Window
     /// neither prompt nor overwrite the user's real file. <c>Program.cs</c> sets it for the real app.
     /// </summary>
     public OpenTabsStore? OpenTabs { get; set; }
+
+    private Controls.SidePanel? _sessionsPanel;
+    private Controls.SidePanel? _filesPanel;
+    private Services.PanelLayoutStore? _panelLayout;
+
+    private Controls.SidePanel SessionsSide => _sessionsPanel ??= new(
+        SessionsColumn, SessionsSplitterColumn, PanelA, SessionsRail, SessionsSplitter);
+
+    private Controls.SidePanel FilesSide => _filesPanel ??= new(
+        FilesColumn, FilesSplitterColumn, PanelB, FilesRail, FilesSplitter);
+
+    /// <summary>Where the collapsed panels are remembered; setting it restores them. Null in tests.</summary>
+    public Services.PanelLayoutStore? PanelLayout
+    {
+        get => _panelLayout;
+        set
+        {
+            _panelLayout = value;
+            if (value?.Load() is { } saved)
+            {
+                SessionsSide.SetCollapsed(saved.SessionsCollapsed);
+                FilesSide.SetCollapsed(saved.FilesCollapsed);
+            }
+        }
+    }
+
+    private void HideSessionsPanel_Click(object sender, RoutedEventArgs e) => Collapse(SessionsSide, true);
+
+    private void ShowSessionsPanel_Click(object sender, RoutedEventArgs e) => Collapse(SessionsSide, false);
+
+    private void HideFilesPanel_Click(object sender, RoutedEventArgs e) => Collapse(FilesSide, true);
+
+    private void ShowFilesPanel_Click(object sender, RoutedEventArgs e) => Collapse(FilesSide, false);
+
+    private void Collapse(Controls.SidePanel side, bool collapsed)
+    {
+        side.SetCollapsed(collapsed);
+        PanelLayout?.Save(new Services.PanelLayout(SessionsSide.IsCollapsed, FilesSide.IsCollapsed));
+    }
 
     private bool _openTabsFrozen;
     private bool _restoringTabs;

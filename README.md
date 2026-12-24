@@ -44,6 +44,8 @@ Add the folders you work in with **Add root**. Accel lists every Claude Code ses
 
 <br clear="both">
 
+Both side panels, **SESSIONS** and **FILES** (with git), collapse to a narrow strip with the arrow in their header, leaving the room to the terminal. Accel remembers this.
+
 ## Know which session needs you
 
 When a session waits for you, a chip such as **2 need you** appears in the title bar. Its list shows each one, oldest first, with the command or question, or the first words of the answer. Click a row to open its tab, or press `Ctrl+Shift+A` to go to the next one.
@@ -133,7 +135,7 @@ Ask a session to **"open a tab with the mockup you just generated"**, and it app
 - Supports HTML, SVG, PNG, JPEG, GIF, WebP, BMP, ICO and PDF.
 - You can also right-click a file and choose **Open preview**. Images and PDFs open on double-click.
 - The tab reloads when the file changes.
-- A previewed page can run scripts, but it only reads files from its own folder and below. It has no network access, pop-ups or downloads.
+- A previewed page can run scripts, but it only reads files from its own folder and below. It has no network access, pop-ups or downloads, and pages from different folders share no stored data.
 - A tab requested by a session comes to the front only if you are looking at that session.
 
 ## Install

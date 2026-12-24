@@ -417,6 +417,10 @@ and guarantees they don't outlive the app even across crashes.
   `App/Controls/PreviewView`. It serves the file's folder to WebView2 itself under a made-up host and refuses every other
   address; that isolation is the reason not to switch it to `SetVirtualHostNameToFolderMapping`. `Cli/PreviewSkill` writes the
   skill that tells sessions about the command.
+  **No network**: the request filter and the content security policy are not enough (speculative prefetch,
+  preconnect and WebRTC pass both), so `PreviewView`'s browser has its own profile and starts with a dead proxy
+  (loopback included), no name resolution and no UDP outside the proxy. Each folder gets its own made-up host
+  name (`PreviewView.HostFor`), hence its own origin and storage.
 - **`RootsPanelViewModel.cs`** (panel A) — owns the folder/session tree (no sub-agent rows: panel E shows those), fed exclusively by
   `ITelemetryFeed` (never touches `SessionState.Changed`, a `FileSystemWatcher`, or HTTP directly).
   Rebuild-and-diff: captures expanded keys/selection before clearing, re-expands via
