@@ -81,10 +81,10 @@ public class AgentGraphLayoutTests
     }
 
     [Fact]
-    public void Compute_TrailingPartialColumn_IsVerticallyCentredIndependently()
+    public void Compute_TrailingPartialColumn_StartsLevelWithTheFullOne()
     {
         // rowsPerColumn == 2 at height 160; 3 children -> column 0 has 2 rows (full block), column 1
-        // has 1 row (a partial, independently-centred block).
+        // has 1 row, level with the first so that the row gaps stay clear for connectors.
         var result = AgentGraphLayout.Compute(3, 160);
 
         Assert.Equal(2, result.RowsPerColumn);
@@ -92,10 +92,9 @@ public class AgentGraphLayoutTests
 
         var options = DocumentedDefaults();
         double fullColumnTop = System.Math.Max(options.Padding, (160 - ((2 * options.CardHeight) + options.RowGap)) / 2.0);
-        double partialColumnTop = System.Math.Max(options.Padding, (160 - options.CardHeight) / 2.0);
 
         Assert.Equal(fullColumnTop, result.Children[0].Y);
-        Assert.Equal(partialColumnTop, result.Children[2].Y);
+        Assert.Equal(fullColumnTop, result.Children[2].Y);
     }
 
     [Fact]

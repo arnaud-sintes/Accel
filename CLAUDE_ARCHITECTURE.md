@@ -630,7 +630,9 @@ and guarantees they don't outlive the app even across crashes.
   (`App/ViewModels/AgentGraphNodeViewModel.cs`), parent first. `AgentGraphControl` (`App/Controls/`, next to
   `EffortBarsControl`) renders them via a `DataTemplate`-per-card `ItemsControl` over a `Canvas`, with bezier
   connectors built in code-behind from the pure, WPF-free `AgentGraphLayout.Compute` (horizontal,
-  left-to-right, column-major layout math, unit-tested without any UI thread).
+  left-to-right, column-major layout math, unit-tested without any UI thread). A connector to a later column goes
+   round through the gaps between rows and columns, so that siblings never look like a chain; live agents are listed
+   oldest first, and a status tick only reconciles the agents of the session that sent it.
 - **`FilesPanelViewModel.cs`** (panel B, top) — a read-only file/folder tree rooted at the focused
   session's cwd (falling back to panel A's own tree selection when no session is focused, via a
   `RootsPanelViewModel` reference), another independent reader of the same `ITelemetryFeed`/

@@ -356,8 +356,12 @@ public sealed class SessionState
     /// <c>tasks</c> array without an explicit <c>SubagentStop</c>) transitions to
     /// <see cref="AgentStatus.Stale"/> - never silently dropped from the store. Agents already
     /// <see cref="AgentStatus.Ended"/> or <see cref="AgentStatus.Stale"/> are left untouched.
+    ///
+    /// <para>A payload lists one session's agents only, so pass that session as
+    /// <paramref name="parentSessionId"/>: the agents of every other session are then left alone. Without it,
+    /// all agents are reconciled.</para>
     /// </summary>
-    public void ReconcileLiveAgents(IReadOnlySet<string> currentlyVisibleAgentIds)
+    public void ReconcileLiveAgents(IReadOnlySet<string> currentlyVisibleAgentIds, string? parentSessionId = null)
     {
         if (currentlyVisibleAgentIds is null)
         {
@@ -368,7 +372,9 @@ public sealed class SessionState
         foreach (var pair in _agents)
         {
             AgentRecord record = pair.Value;
-            if (record.Status == AgentStatus.Live && !currentlyVisibleAgentIds.Contains(record.AgentId))
+            if (record.Status == AgentStatus.Live && !currentlyVisibleAgentIds.Contains(record.AgentId)
+                && (parentSessionId is null
+                    || string.Equals(record.ParentSessionId, parentSessionId, StringComparison.OrdinalIgnoreCase)))
             {
                 if (_agents.TryUpdate(
                     pair.Key,

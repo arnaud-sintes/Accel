@@ -1,6 +1,7 @@
 namespace Accel.App.ViewModels;
 
 using System;
+using System.Collections.Generic;
 
 /// <summary>
 /// Panel E's tunable geometry constants (design doc "claude-agentgraph.md" §7.2). A
@@ -34,7 +35,11 @@ public readonly record struct AgentGraphEdge(
     double StartX, double StartY,
     double C1X, double C1Y,
     double C2X, double C2Y,
-    double EndX, double EndY);
+    double EndX, double EndY)
+{
+    /// <summary>The corners of a connector that has to get past earlier columns; null for a plain curve.</summary>
+    public IReadOnlyList<(double X, double Y)>? Route { get; init; }
+}
 
 /// <summary>The whole computed layout for one parent + its children.</summary>
 public sealed record AgentGraphLayoutResult(
@@ -91,13 +96,32 @@ public static class AgentGraphLayout
             int r = i % rowsPerColumn;
             int countInColumn = Math.Min(rowsPerColumn, count - (c * rowsPerColumn));
             double blockHeight = (countInColumn * o.CardHeight) + ((countInColumn - 1) * o.RowGap);
-            double columnTop = Math.Max(o.Padding, (height - blockHeight) / 2.0);
+            // With several columns they all start at the same height, so that the gaps between rows run straight
+            // through: that is where the connectors to the later columns go.
+            double fullHeight = (Math.Min(rowsPerColumn, count) * (o.CardHeight + o.RowGap)) - o.RowGap;
+            double columnTop = Math.Max(o.Padding, (height - (columnCount > 1 ? fullHeight : blockHeight)) / 2.0);
 
             double childX = o.Padding + o.CardWidth + o.ColumnGap + (c * (o.CardWidth + o.ColumnGap));
             double childY = columnTop + (r * (o.CardHeight + o.RowGap));
 
             children[i] = new AgentGraphNodeRect(i, childX, childY, o.CardWidth, o.CardHeight);
             edges[i] = ComputeEdge(i, parent, children[i]);
+            if (c > 0)
+            {
+                // Siblings, not a chain: from the parent, along the gap above the row, then down into the card.
+                double spine = parent.X + parent.Width + (o.ColumnGap / 2.0);
+                double corridor = childX - (o.ColumnGap / 2.0);
+                double rail = childY - (o.RowGap / 2.0);
+                var edge = edges[i];
+                edges[i] = edge with
+                {
+                    Route =
+                    [
+                        (edge.StartX, edge.StartY), (spine, edge.StartY), (spine, rail),
+                        (corridor, rail), (corridor, edge.EndY), (edge.EndX, edge.EndY),
+                    ],
+                };
+            }
         }
 
         double contentWidth = o.Padding + o.CardWidth + (columnCount * (o.ColumnGap + o.CardWidth)) + o.Padding;

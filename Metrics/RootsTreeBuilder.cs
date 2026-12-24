@@ -248,7 +248,11 @@ public sealed class RootsTreeBuilder
 
                 sessions[i] = session with
                 {
-                    Agents = agents.Select(a => ToAgentDto(a, subagentsDir, nowUtc)).OrderByDescending(a => a.AsOf).ToArray(),
+                    // Oldest first: a fixed order. By last report, concurrent agents swapped places on every tick.
+                    Agents = agents.Select(a => ToAgentDto(a, subagentsDir, nowUtc))
+                        .OrderBy(a => a.StartedAtUtc ?? DateTime.MaxValue)
+                        .ThenBy(a => a.AgentId, StringComparer.Ordinal)
+                        .ToArray(),
 
                     // A live sub-agent is the session in work, whatever the main transcript says.
                     Activity = SessionActivityResolver.ToWire(SessionActivity.Working),

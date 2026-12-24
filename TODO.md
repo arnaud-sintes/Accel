@@ -338,8 +338,7 @@ The right panel switches between **PROJECT** (files and Git, as today) and **PRE
 
 ## Small known issues
 
-- [ ] To dig later: in the AGENT GRAPH, sub-agents running at the same time do not all appear, side by side, as children of the main session (it did before, the user believes). Concurrent shells are suspected to behave the same. Also seen: with two separate sessions, in different projects, both running sub-agents, both graphs flicker, sub-agents appearing and disappearing. Possible root cause to check first: the two sessions' sub-agent reports interfering. Not yet looked into.
-
+- [x] AGENT GRAPH concurrency and flicker (0.7.31). Three causes: one session's status tick marked every other session's sub-agents stale; in a one-row panel the connector of the second agent ran through the first card, which read as a chain; agents were ordered by last report, so concurrent cards swapped places. To confirm in real use, including concurrent shells.
 - [ ] The diff tab icon can render as an empty box (glyph missing from the icon font).
 - [ ] A build sometimes fails with "could not copy file" from a nested `tests\…\bin` folder and succeeds on retry.
 - [ ] The grey border fix (0.7.8) is still unconfirmed.

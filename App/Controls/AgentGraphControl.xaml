@@ -122,6 +122,7 @@
                 <Setter Property="Stroke" Value="{DynamicResource StrokeStrongBrush}" />
                 <Setter Property="StrokeThickness" Value="1.5" />
                 <Setter Property="StrokeEndLineCap" Value="Round" />
+                <Setter Property="StrokeLineJoin" Value="Round" />
                 <Setter Property="IsHitTestVisible" Value="False" />
                 <Setter Property="Focusable" Value="False" />
             </Style>

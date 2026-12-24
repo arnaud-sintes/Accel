@@ -99,7 +99,8 @@ public partial class AgentGraphControl : UserControl
         parent.X = result.Parent.X;
         parent.Y = result.Parent.Y;
 
-        for (int i = 0; i < children.Length; i++)
+        // Running agents' connectors go on top: connectors share their first stretch.
+        foreach (int i in Enumerable.Range(0, children.Length).OrderBy(n => children[n].IsRunning))
         {
             children[i].X = result.Children[i].X;
             children[i].Y = result.Children[i].Y;
@@ -128,11 +129,21 @@ public partial class AgentGraphControl : UserControl
     private Shape BuildConnector(AgentGraphEdge edge)
     {
         var figure = new PathFigure { StartPoint = new Point(edge.StartX, edge.StartY), IsClosed = false };
-        figure.Segments.Add(new BezierSegment(
-            new Point(edge.C1X, edge.C1Y),
-            new Point(edge.C2X, edge.C2Y),
-            new Point(edge.EndX, edge.EndY),
-            isStroked: true));
+        if (edge.Route is { } route)
+        {
+            figure.Segments.Add(new PolyLineSegment(route.Skip(1).Select(p => new Point(p.X, p.Y)), isStroked: true)
+            {
+                IsSmoothJoin = true,
+            });
+        }
+        else
+        {
+            figure.Segments.Add(new BezierSegment(
+                new Point(edge.C1X, edge.C1Y),
+                new Point(edge.C2X, edge.C2Y),
+                new Point(edge.EndX, edge.EndY),
+                isStroked: true));
+        }
 
         var geometry = new PathGeometry();
         geometry.Figures.Add(figure);

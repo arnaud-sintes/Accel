@@ -354,7 +354,9 @@ public static class MetricsPipeline
                 }
             }
 
-            state.ReconcileLiveAgents(visibleAgentIds);
+            // Only this session's agents: every session's status line sends its own list, and reconciling them
+            // all against it made concurrent sessions' agents vanish and come back.
+            state.ReconcileLiveAgents(visibleAgentIds, topLevelSessionId);
         }
         catch
         {
