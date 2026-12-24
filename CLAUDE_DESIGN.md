@@ -235,7 +235,7 @@ menu and list entries and expand arrows; only the window's title bar buttons kee
 are filled solid apricot.
 
 **Segmented switch** (`SegmentedFrameStyle` around `SegmentStyle` radio buttons): the one control for changing what
-a panel shows (PROJECT / PREVIEW). The segment that is on has the selection fill, never apricot.
+a panel shows (two icons: folder and eye, named by tooltips and the title beside them). The segment that is on has the selection fill, never apricot.
 
 ## 5. MVVM / UI architecture conventions
 

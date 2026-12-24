@@ -79,7 +79,8 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
         // (BuildHtmlDocument below) rather than the terminal's.
         Browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0xFF, 0x00, 0x00, 0x00);
 
-        var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: userDataFolder);
+        var environment = await CoreWebView2Environment.CreateAsync(
+            userDataFolder: userDataFolder, options: new CoreWebView2EnvironmentOptions(WebScrollbars.BrowserArguments));
         await Browser.EnsureCoreWebView2Async(environment);
 
         // A rendered document needs no script, and must not run one now that it can reach local files.
@@ -254,6 +255,7 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
                 del { color: #BCC6DA; }
                 hr { border: none; border-top: 1px solid #25304A; }
                 img { max-width: 100%; }
+                __ACCEL_SCROLLBARS__
             </style>
             </head>
             <body>
@@ -264,7 +266,7 @@ public partial class MarkdownPreviewView : UserControl, IDisposable
 
         // The base first: the body is the document's own text and may contain the other placeholder.
         return shell
-            .Replace("__ACCEL_BASE__", baseUrl is null ? string.Empty : $"<base href=\"{System.Net.WebUtility.HtmlEncode(baseUrl)}\" />")
+            .Replace("__ACCEL_SCROLLBARS__", WebScrollbars.Css).Replace("__ACCEL_BASE__", baseUrl is null ? string.Empty : $"<base href=\"{System.Net.WebUtility.HtmlEncode(baseUrl)}\" />")
             .Replace("__ACCEL_MARKDOWN_BODY__", bodyHtml);
     }
 

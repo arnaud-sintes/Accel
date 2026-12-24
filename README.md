@@ -44,7 +44,7 @@ Add the folders you work in with **Add root**. Accel lists every Claude Code ses
 
 <br clear="both">
 
-Both side panels, **SESSIONS** and **FILES** (with git), collapse to a narrow strip with the arrow in their header, leaving the room to the terminal. Accel remembers this.
+Both side panels, **SESSIONS** and **FILES** (with git), collapse to a narrow strip with the double-arrow button beside their title, leaving the room to the terminal. Accel remembers this.
 
 ## Know which session needs you
 
@@ -133,7 +133,7 @@ Ask a session to **"open a tab with the mockup you just generated"**, and it app
 ![An HTML mockup shown in a preview tab](README.assets/preview.png)
 
 - Supports HTML, SVG, PNG, JPEG, GIF, WebP, BMP, ICO and PDF.
-- A session started by Accel shows the file in the right panel, which has a **PROJECT / PREVIEW** switch. Ask for a tab to get a full-width one.
+- A session started by Accel shows the file in the right panel, which has a switch between the project (folder icon) and the preview (eye icon). Ask for a tab to get a full-width one.
 - The panel switches to PREVIEW only for the session you are looking at. Other sessions get a dot on their tab.
 - You can also right-click a file and choose **Open preview** (a tab) or **Show in side panel**. Images and PDFs open on double-click.
 - A preview reloads when the file changes.

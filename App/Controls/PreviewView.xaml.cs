@@ -31,7 +31,8 @@ public partial class PreviewView : UserControl, IDisposable
     /// outside the proxy. The WebRTC setting is given under both names it has had.</summary>
     private const string NoNetworkArguments =
         "--proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback> --host-resolver-rules=\"MAP * ~NOTFOUND\" "
-        + "--webrtc-ip-handling-policy=disable_non_proxied_udp --force-webrtc-ip-handling-policy=disable_non_proxied_udp";
+        + "--webrtc-ip-handling-policy=disable_non_proxied_udp --force-webrtc-ip-handling-policy=disable_non_proxied_udp "
+        + WebScrollbars.BrowserArguments;
 
     private string _host = HostSuffix.TrimStart('.');
 
@@ -111,6 +112,7 @@ public partial class PreviewView : UserControl, IDisposable
         await Browser.EnsureCoreWebView2Async(environment);
         var core = Browser.CoreWebView2;
 
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(WebScrollbars.InjectionScript);
         core.Settings.IsWebMessageEnabled = false;
         core.Settings.AreHostObjectsAllowed = false;
         core.Settings.AreDefaultScriptDialogsEnabled = false;

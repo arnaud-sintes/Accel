@@ -161,7 +161,8 @@ public partial class MainWindow
         PreviewSegment.IsChecked = preview;
         PreviewSegmentDot.Visibility = Shown(_previewPanel.HasUnseen);
         FilesRailDot.Visibility = Shown(_previewPanel.HasUnseen);
-        FilesRailText.Text = preview ? "PREVIEW" : "PROJECT";
+        RightPanelTitle.Text = preview ? "PREVIEW" : "FILES";
+        FilesRailText.Text = RightPanelTitle.Text;
         ProjectPane.Visibility = Shown(!preview);
         PreviewPane.Visibility = Shown(preview);
 

@@ -392,9 +392,11 @@
             <Border x:Name="SessionsRail" Grid.Column="0" Visibility="Collapsed" BorderBrush="{StaticResource StrokeSubtleBrush}"
                     BorderThickness="0,0,1,0" Background="{StaticResource NavigationPanelBrush}">
                 <StackPanel Margin="0,14,0,0" HorizontalAlignment="Center">
-                    <Button Content="&#xE76C;" FontFamily="Segoe MDL2 Assets" Click="ShowSessionsPanel_Click"
-                                Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" VerticalAlignment="Center"
-                                AutomationProperties.Name="Show the SESSIONS panel" ToolTip="Show the SESSIONS panel" />
+                    <Button Click="ShowSessionsPanel_Click"
+                                Style="{StaticResource PanelCollapseButtonStyle}" VerticalAlignment="Center"
+                                AutomationProperties.Name="Show the SESSIONS panel" ToolTip="Show the SESSIONS panel">
+                        <Path Data="{StaticResource ChevronsRightGeometry}" Style="{StaticResource PanelChevronsStyle}" />
+                    </Button>
                     <TextBlock Text="SESSIONS" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,14,0,0"
                                HorizontalAlignment="Center">
                         <TextBlock.LayoutTransform>
@@ -407,12 +409,14 @@
             <Border x:Name="FilesRail" Grid.Column="4" Visibility="Collapsed" BorderBrush="{StaticResource StrokeSubtleBrush}"
                     BorderThickness="1,0,0,0" Background="{StaticResource NavigationPanelBrush}">
                 <StackPanel Margin="0,14,0,0" HorizontalAlignment="Center">
-                    <Button Content="&#xE76B;" FontFamily="Segoe MDL2 Assets" Click="ShowFilesPanel_Click"
-                                Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" VerticalAlignment="Center"
-                                AutomationProperties.Name="Show the right panel" ToolTip="Show the right panel" />
+                    <Button Click="ShowFilesPanel_Click"
+                                Style="{StaticResource PanelCollapseButtonStyle}" VerticalAlignment="Center"
+                                AutomationProperties.Name="Show the right panel" ToolTip="Show the right panel">
+                        <Path Data="{StaticResource ChevronsLeftGeometry}" Style="{StaticResource PanelChevronsStyle}" />
+                    </Button>
                     <Ellipse x:Name="FilesRailDot" Width="7" Height="7" Margin="0,10,0,0" HorizontalAlignment="Center"
                              Fill="{StaticResource SuccessBrush}" Visibility="Collapsed" ToolTip="Something new to preview" />
-                    <TextBlock x:Name="FilesRailText" Text="PROJECT" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,14,0,0"
+                    <TextBlock x:Name="FilesRailText" Text="FILES" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,14,0,0"
                                HorizontalAlignment="Center">
                         <TextBlock.LayoutTransform>
                             <RotateTransform Angle="90" />
@@ -464,14 +468,16 @@
                         <Border Style="{StaticResource SectionHeaderBackdropStyle}" VerticalAlignment="Center">
                             <TextBlock Text="SESSIONS" Style="{StaticResource SectionHeaderTextStyle}" />
                         </Border>
-                        <Button Content="&#xE76B;" FontFamily="Segoe MDL2 Assets" Click="HideSessionsPanel_Click"
-                                Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" VerticalAlignment="Center"
-                                AutomationProperties.Name="Hide the SESSIONS panel" ToolTip="Hide the SESSIONS panel" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                        <Button Click="HideSessionsPanel_Click" Margin="8,0,0,0" VerticalAlignment="Center"
+                                Style="{StaticResource PanelCollapseButtonStyle}"
+                                AutomationProperties.Name="Hide the SESSIONS panel" ToolTip="Hide the SESSIONS panel">
+                            <Path Data="{StaticResource ChevronsLeftGeometry}" Style="{StaticResource PanelChevronsStyle}" />
+                        </Button>
                         <Button DockPanel.Dock="Right" Content="+  Add root" Command="{Binding AddRootCommand}"
                                 Style="{StaticResource PanelSecondaryButtonStyle}" VerticalAlignment="Center" />
                         <!-- Docked after "Add root", so it sits just before it. -->
                         <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding ShowFavoritesOnly}" Margin="0,0,8,0"
-                                      Padding="8,0" Height="{StaticResource PanelButtonHeight}" VerticalAlignment="Center"
+                                      Height="{StaticResource PanelButtonHeight}" VerticalAlignment="Center"
                                       AutomationProperties.Name="Show favorite folders only"
                                       ToolTip="Show favorite folders only">
                             <ToggleButton.Style>
@@ -1791,28 +1797,40 @@
             -->
             <Border x:Name="PanelB" Grid.Column="4" BorderBrush="{StaticResource StrokeSubtleBrush}" BorderThickness="1,0,0,0" Background="{StaticResource NavigationPanelBrush}">
                 <DockPanel LastChildFill="True">
-                <!-- What the panel shows: the project's files and Git, or what the focused session showed. -->
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,10,16,0">
-                    <Button Content="&#xE76C;" FontFamily="Segoe MDL2 Assets" Click="HideFilesPanel_Click"
-                            Style="{StaticResource PanelSecondaryButtonStyle}" Padding="8,0" Margin="0,0,8,0"
-                            AutomationProperties.Name="Hide the right panel" ToolTip="Hide the right panel" />
-                    <Border Style="{StaticResource SegmentedFrameStyle}">
+                <!-- Title of what is shown (FILES or PREVIEW) and its collapse button; on the right, the switch between
+                     the project's files and Git and what the focused session showed. Same margins as the SESSIONS
+                     header, so the two titles stay level. -->
+                <DockPanel DockPanel.Dock="Top" Margin="16,14,16,8" LastChildFill="False">
+                    <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedFrameStyle}" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="ProjectSegment" Content="PROJECT" IsChecked="True" GroupName="RightPanel"
+                            <RadioButton x:Name="ProjectSegment" IsChecked="True" GroupName="RightPanel"
+                                         AutomationProperties.Name="FILES"
                                          Style="{StaticResource SegmentStyle}" Click="ProjectSegment_Click"
-                                         ToolTip="Files and Git of the project" />
+                                         ToolTip="Files and Git of the project">
+                                <!-- Drawn: the icon font's folders read as a door at this size. -->
+                                <Path Data="M0.7,1.2 L5,1.2 L6.6,3 L13.3,3 L13.3,10.8 L0.7,10.8 Z" StrokeThickness="1.3" StrokeLineJoin="Round"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="14" Height="12" />
+                            </RadioButton>
                             <RadioButton x:Name="PreviewSegment" GroupName="RightPanel"
                                          Style="{StaticResource SegmentStyle}" Click="PreviewSegment_Click"
                                          AutomationProperties.Name="PREVIEW" ToolTip="What the focused session showed">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="PREVIEW" />
+                                    <TextBlock Text="&#xE890;" FontFamily="Segoe MDL2 Assets" />
                                     <Ellipse x:Name="PreviewSegmentDot" Width="6" Height="6" Margin="6,0,0,0" VerticalAlignment="Center"
                                              Fill="{StaticResource SuccessBrush}" Visibility="Collapsed" />
                                 </StackPanel>
                             </RadioButton>
                         </StackPanel>
                     </Border>
-                </StackPanel>
+                    <Border Style="{StaticResource SectionHeaderBackdropStyle}" VerticalAlignment="Center">
+                        <TextBlock x:Name="RightPanelTitle" Text="FILES" Style="{StaticResource SectionHeaderTextStyle}" />
+                    </Border>
+                    <Button Click="HideFilesPanel_Click" Margin="8,0,0,0" VerticalAlignment="Center"
+                            Style="{StaticResource PanelCollapseButtonStyle}"
+                            AutomationProperties.Name="Hide the right panel" ToolTip="Hide the right panel">
+                        <Path Data="{StaticResource ChevronsRightGeometry}" Style="{StaticResource PanelChevronsStyle}" />
+                    </Button>
+                </DockPanel>
                 <Grid>
                 <Grid x:Name="ProjectPane">
                     <Grid.RowDefinitions>
@@ -1833,12 +1851,6 @@
                         below took over naming the focused root for panel B as a whole.
                     -->
                     <DockPanel x:Name="FilesSectionRoot" Grid.Row="0" LastChildFill="True">
-                        <DockPanel DockPanel.Dock="Top" Margin="16,14,16,8" LastChildFill="False">
-                            <Border Style="{StaticResource SectionHeaderBackdropStyle}" VerticalAlignment="Center">
-                                <TextBlock Text="FILES" Style="{StaticResource SectionHeaderTextStyle}" />
-                            </Border>
-                        </DockPanel>
-
                         <!--
                             Search box: filters Nodes down to rows matching SearchText (plus any
                             ancestor folder of a match) as the user types - see
@@ -2230,7 +2242,7 @@
                 </Grid>
 
                 <DockPanel x:Name="PreviewPane" Visibility="Collapsed" LastChildFill="True">
-                    <DockPanel DockPanel.Dock="Top" Margin="16,10,16,8" LastChildFill="True">
+                    <DockPanel DockPanel.Dock="Top" Margin="16,0,16,8" LastChildFill="True">
                         <Button x:Name="PreviewOpenTabButton" DockPanel.Dock="Right" Content="Open in tab" Margin="8,0,0,0"
                                 Style="{StaticResource PanelSecondaryButtonStyle}" Click="PreviewOpenTab_Click" />
                         <Button x:Name="PreviewBackButton" DockPanel.Dock="Left" Content="&#xE76B;" FontFamily="Segoe MDL2 Assets"

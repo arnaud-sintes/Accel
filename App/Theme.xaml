@@ -212,6 +212,9 @@
     <Thickness x:Key="SpacingLg">16</Thickness>
     <Thickness x:Key="SpacingXl">24</Thickness>
 
+    <!-- One compact height for buttons inside a panel. Declared here, before every style that uses it. -->
+    <sys:Double x:Key="PanelButtonHeight">26</sys:Double>
+
     <CornerRadius x:Key="RadiusSmall">4</CornerRadius>
     <CornerRadius x:Key="RadiusMedium">6</CornerRadius>
     <CornerRadius x:Key="RadiusLarge">8</CornerRadius>
@@ -242,6 +245,48 @@
                 <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <!-- Collapse / expand a side panel: double chevrons, unlike the single ones that step through a list. -->
+    <Geometry x:Key="ChevronsLeftGeometry">M5,1 L1,5 L5,9 M10,1 L6,5 L10,9</Geometry>
+    <Geometry x:Key="ChevronsRightGeometry">M1,1 L5,5 L1,9 M6,1 L10,5 L6,9</Geometry>
+    <Style x:Key="PanelChevronsStyle" TargetType="Path">
+        <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+        <Setter Property="StrokeThickness" Value="1.4" />
+        <Setter Property="StrokeStartLineCap" Value="Round" />
+        <Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+        <Setter Property="Width" Value="11" />
+        <Setter Property="Height" Value="10" />
+    </Style>
+
+    <!-- The collapse / expand button itself: no border and a muted colour, so it does not compete with the panel's
+         title or actions; a fill under the pointer, and an outline for keyboard focus. -->
+    <Style x:Key="PanelCollapseButtonStyle" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Width" Value="{StaticResource PanelButtonHeight}" />
+        <Setter Property="Height" Value="{StaticResource PanelButtonHeight}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Fill" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{StaticResource SurfaceElevatedBrush}" />
+                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Fill" Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
+                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- Wraps a SectionHeaderTextStyle row to give the panel title a faint raised backdrop. -->
@@ -622,31 +667,26 @@
     <!-- A push button that stays down: a header filter (panel A's favorites). On = tinted fill; the call
          site also changes its glyph, so the state is never carried by colour alone. -->
     <Style x:Key="FilterToggleButtonStyle" TargetType="ToggleButton">
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{StaticResource TextPrimaryBrush}" />
+        <!-- Quiet, like the collapse button beside it. On, the star is filled and takes the favorite folders' blue. -->
+        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Width" Value="{StaticResource PanelButtonHeight}" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                            CornerRadius="6" SnapsToDevicePixels="True">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Margin="{TemplateBinding Padding}" />
+                    <Border x:Name="Fill" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ButtonBorder" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
-                            <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{StaticResource TextSecondaryBrush}" />
-                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="ButtonBorder" Property="Background" Value="{StaticResource SurfacePressedBrush}" />
-                            <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{StaticResource TextSecondaryBrush}" />
+                            <Setter Property="Foreground" Value="#FF5B87B8" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{StaticResource SurfaceElevatedBrush}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{StaticResource TextSecondaryBrush}" />
+                            <Setter TargetName="Fill" Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -668,7 +708,6 @@
         primary or outlined. Dialog buttons keep the full 32px of the styles above. A call site sets
         neither Padding, MinHeight nor FontSize.
     -->
-    <sys:Double x:Key="PanelButtonHeight">26</sys:Double>
 
     <Style x:Key="PanelPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
         <Setter Property="Height" Value="{StaticResource PanelButtonHeight}" />
