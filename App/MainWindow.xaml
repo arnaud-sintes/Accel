@@ -656,6 +656,9 @@
                                                             <DataTrigger Binding="{Binding PlacementTarget.DataContext.Kind, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="Root">
                                                                 <Setter Property="Visibility" Value="Visible" />
                                                             </DataTrigger>
+                                                            <DataTrigger Binding="{Binding PlacementTarget.DataContext.Kind, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="Folder">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </MenuItem.Style>
@@ -684,6 +687,9 @@
                                                             <DataTrigger Binding="{Binding PlacementTarget.DataContext.Kind, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="Root">
                                                                 <Setter Property="Visibility" Value="Visible" />
                                                             </DataTrigger>
+                                                            <DataTrigger Binding="{Binding PlacementTarget.DataContext.Kind, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="Folder">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </MenuItem.Style>
@@ -705,6 +711,9 @@
                                                         <EventSetter Event="MenuItem.Click" Handler="RevealRootInExplorer_Click" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding PlacementTarget.DataContext.Kind, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="Root">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding PlacementTarget.DataContext.Kind, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="Folder">
                                                                 <Setter Property="Visibility" Value="Visible" />
                                                             </DataTrigger>
                                                         </Style.Triggers>

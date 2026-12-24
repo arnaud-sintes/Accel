@@ -1243,7 +1243,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void CreateSessionAtRoot_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as MenuItem)?.Tag is not RootsPanelNodeViewModel node || node.Kind != RootsPanelNodeKind.Root)
+        if ((sender as MenuItem)?.Tag is not RootsPanelNodeViewModel node || !node.IsFolderRow)
         {
             return;
         }
@@ -1376,7 +1376,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void OpenTerminalAtRoot_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as MenuItem)?.Tag is not RootsPanelNodeViewModel node || node.Kind != RootsPanelNodeKind.Root)
+        if ((sender as MenuItem)?.Tag is not RootsPanelNodeViewModel node || !node.IsFolderRow)
         {
             return;
         }
@@ -1488,7 +1488,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void RevealRootInExplorer_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as MenuItem)?.Tag is not RootsPanelNodeViewModel node || node.Kind != RootsPanelNodeKind.Root)
+        if ((sender as MenuItem)?.Tag is not RootsPanelNodeViewModel node || !node.IsFolderRow)
         {
             return;
         }
@@ -1832,12 +1832,24 @@ public partial class MainWindow : Window
         }));
     }
 
+    /// <summary>A "(no sessions)" row has nothing to offer, so it opens no menu. The event bubbles through every
+    /// ancestor row, so the decision is about the row under the pointer, never about the row handling it.</summary>
     private void RootsTreeViewItem_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
-        if ((sender as TreeViewItem)?.DataContext is RootsPanelNodeViewModel { Kind: RootsPanelNodeKind.Folder })
+        if (RowUnder(e.OriginalSource as DependencyObject)?.DataContext is RootsPanelNodeViewModel { Kind: RootsPanelNodeKind.Placeholder })
         {
             e.Handled = true;
         }
+    }
+
+    internal static TreeViewItem? RowUnder(DependencyObject? element)
+    {
+        while (element is not null and not TreeViewItem)
+        {
+            element = element is System.Windows.Media.Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+        }
+
+        return element as TreeViewItem;
     }
 
     private void RootsTreeViewItem_RequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
