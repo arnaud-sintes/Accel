@@ -101,6 +101,7 @@ public sealed class PreviewFilesTests : IDisposable
 
         PreviewSkill.Install(skill, @"C:\tools\accel.exe");
         Assert.Contains("\"C:/tools/accel.exe\" open", File.ReadAllText(skill));
+        Assert.Contains($"`{PreviewEndpoint.TabVariable}` is set", File.ReadAllText(skill));
         PreviewSkill.Install(skill, @"D:\accel.exe");
         Assert.Contains("\"D:/accel.exe\" open", File.ReadAllText(skill));
         PreviewSkill.Remove(skill);

@@ -22,9 +22,17 @@ public static class PreviewSkill
         return $"""
             ---
             name: accel-preview
-            description: Show a file to the user inside Accel, in the preview side panel or a tab. Use when the user asks to open, show or preview a mockup, page, image, screenshot, diagram or PDF (HTML, SVG, PNG, JPEG, GIF, WebP, BMP, ICO, PDF).
+            description: Show a file to the user inside Accel, in the preview side panel or a tab. Use when the user asks to open, show or preview a mockup, page, image, screenshot, diagram or PDF (HTML, SVG, PNG, JPEG, GIF, WebP, BMP, ICO, PDF), and also without being asked as soon as you have made one of these for the user to look at.
             ---
             {Marker}
+
+            **When to show without being asked.** If the environment variable `{PreviewEndpoint.TabVariable}` is set, Accel started
+            this session: once a mockup, page, chart, diagram, image or PDF that you made for the user to look at is
+            finished, show it, and say so in one line. Show each file once.
+
+            Do not show on your own: source code or assets you edited as part of a project, test output, temporary or
+            intermediate files, or images you made only to check your own work. If you are a sub-agent, leave this to
+            the session that started you. If the variable is not set, show only when asked.
 
             Run, with the file's full path:
 

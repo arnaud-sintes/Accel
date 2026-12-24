@@ -128,12 +128,16 @@ Text files are editable in place, with syntax highlighting and line numbers. In 
 
 ## Preview pages, images and PDFs
 
-Ask a session to **"open a tab with the mockup you just generated"**, and it appears inside Accel.
+When a session started by Accel makes something for you to look at, such as a mockup, a diagram or an image, it shows it inside Accel without being asked. You can also ask: **"open a tab with the mockup you just generated"**.
+
+![A mockup in the preview panel, beside the session that made it](README.assets/preview-panel.png)
+
+Or in a full-width tab:
 
 ![An HTML mockup shown in a preview tab](README.assets/preview.png)
 
 - Supports HTML, SVG, PNG, JPEG, GIF, WebP, BMP, ICO and PDF.
-- A session started by Accel shows the file in the right panel, which has a switch between the project (folder icon) and the preview (eye icon). Ask for a tab to get a full-width one.
+- The file appears in the right panel, which has a switch between the project (folder icon) and the preview (eye icon). Ask for a tab to get a full-width one.
 - The panel switches to PREVIEW only for the session you are looking at. Other sessions get a dot on their tab.
 - You can also right-click a file and choose **Open preview** (a tab) or **Show in side panel**. Images and PDFs open on double-click.
 - A preview reloads when the file changes.
